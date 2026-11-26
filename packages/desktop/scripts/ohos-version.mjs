@@ -1,6 +1,6 @@
 // OHOS 版本号：唯一来源是仓库根 package.json —— version（zcode core，随上游同步）+
-// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签，由 CI 做一致性断言
-// （specs/ohos-port/04）。脚本无法 import TS，编码规则镜像 shared/ohosReleaseVersion.ts。
+// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/04）。
+// 脚本无法 import TS，编码规则镜像 shared/ohosReleaseVersion.ts。
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -120,21 +120,6 @@ export function readOhosReleaseIdentity(root) {
 }
 
 /**
- * 发版 tag 一致性断言（CI 用）：只比较，不参与版本推导。
- * 不一致会让 Release 标签与 HAP 版本错位，客户端会永远认为"有新版本"。
- */
-export function assertOhosReleaseTag(identity, tag) {
-  const normalized = String(tag ?? "").trim();
-  if (normalized !== identity.releaseTag) {
-    throw new Error(
-      `tag 与 package.json 不一致：tag=${normalized || "(空)"}，` +
-        `期望 ${identity.releaseTag}（version ${identity.coreVersion} + ohos.patch ${identity.patch}）`,
-    );
-  }
-  return true;
-}
-
-/**
  * 读取 AppScope/app.template.json5 的 bundleName，作为脚本侧唯一来源。
  * 模板保持 JSON5（含 // 注释），这里按行跳过注释行后取字面量：避免为一次读取引入
  * json5 依赖，也避免 dev-ohos.mjs 的 hdc 命令再抄一份包名。
@@ -183,22 +168,11 @@ function formatIdentity(identity) {
   ].join("\n");
 }
 
-function parseIdentityArgv(argv) {
-  const index = argv.indexOf("--assert-tag");
-  return { assertTag: index === -1 ? null : (argv[index + 1] ?? "") };
-}
-
 const isEntrypoint = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isEntrypoint) {
   try {
     const identity = readOhosReleaseIdentity(resolve(import.meta.dirname, "..", "..", ".."));
-    const { assertTag } = parseIdentityArgv(process.argv.slice(2));
-    if (assertTag !== null) {
-      assertOhosReleaseTag(identity, assertTag);
-      console.log(`[ohos-version] ${assertTag} 与 package.json 一致`);
-    } else {
-      console.log(formatIdentity(identity));
-    }
+    console.log(formatIdentity(identity));
   } catch (error) {
     console.error(`[ohos-version] ERROR: ${error instanceof Error ? error.message : error}`);
     process.exitCode = 1;

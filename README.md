@@ -45,7 +45,7 @@ pnpm ohos:bundle             # 打包：正式包（production 后端），版�
 补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch4` / `ZCode-4.0.0-patch4-…`；
 `pnpm ohos:run` 用同一来源加 `-dev`，都不改 package.json。默认后端环境也不在构建脚本里——
 `ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle --env test`。
-发版 = 改字段 → 提交 → 打同名 tag → push，CI 收到 tag 后直接 `pnpm ohos:bundle`。细节见
+发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后直接 `pnpm ohos:bundle`。细节见
 [specs/ohos-port/01](specs/ohos-port/01-构建与打包.md)「版本来源与后端环境」。
 
 三类构建输入都不入库：`pnpm ohos:setup` 一次备齐 command-line-tools（写到 `packages/desktop/.cache/`，
@@ -69,7 +69,7 @@ pnpm ohos:bundle             # 打包：正式包（production 后端），版�
 | 内容                | 链接                                                                                                                                            |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 最新未签名 HAP      | [ZCode-latest-ohos-arm64-unsigned.hap](https://github.com/yuanbaobaoo/zcode-ohos/releases/latest/download/ZCode-latest-ohos-arm64-unsigned.hap) |
-| 历史版本 / 校验文件 | [Releases](https://github.com/yuanbaobaoo/zcode-ohos/releases)（每次打 `v*` tag 由 CI 自动构建发布，附 sha256）                                 |
+| 历史版本 / 校验文件 | [Releases](https://github.com/yuanbaobaoo/zcode-ohos/releases)（推 `v<versionName>` tag，CI 自动构建发布，附 sha256）                           |
 
 装之前要先自己签名：Profile 必须带上面那 6 个受限权限的 ACL，否则装机报 9568289，见
 [自行签名安装](#自行签名安装权限提示)。
@@ -106,17 +106,19 @@ Electron 运行时从 [GitHub Release tools](https://github.com/yuanbaobaoo/zcod
 ## 打包 HAP（未签名，开箱可构建）
 
 ```bash
-pnpm ohos:bundle     # 等价于 pnpm bundle:desktop -- --os ohos
+pnpm ohos:bundle     # = pnpm bundle:desktop -- --os ohos --env production（版本取自 package.json）
 ```
 
-- 产物：`packages/desktop/dist/ZCode-<version>-ohos-arm64-unsigned.hap`。没有签名材料也能构建：
+- 产物：`packages/desktop/dist/ZCode-<core>-patch<N>-ohos-arm64-unsigned.hap`（`ohos.patch = 0` 时是
+  `ZCode-<core>-ohos-arm64-unsigned.hap`），包内 `versionName` 是 `<core>-ohos-patch<N>`；版本段来自
+  `package.json` 的 `version` + `ohos.patch`（发版 tag 同样由这两个字段派生）。没有签名材料也能构建：
   `build-profile.json5` 缺失时会自动从模板复制，hvigor 自己跳过签名。
 - 本机有 debug 签名材料时，额外产出同名已签名版（材料怎么填见
   [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 里的注释，
   权限要求见[自行签名安装](#自行签名安装权限提示)）。
 - 内部流程：desktop 生产构建（tsup / vite，node20 兼容）→ 组装 resfile（含 io_uring 补丁，纯 Node）
   → 清 hvigor 缓存 → `assembleHap` → 落到 dist。
-- 安装：`hdc install -r <hap>`；或者推 `v*` tag 交给 CI 出包发 Release。
+- 安装：`hdc install -r <hap>`；或者推 `v<versionName>` tag 交给 CI 出包发 Release（CI 从 `package.json` 读版本）。
 
 ## 开发部署到鸿蒙 PC
 

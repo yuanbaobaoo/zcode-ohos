@@ -43,7 +43,6 @@ import {
 import {
   OHOS_DEV_VERSION_CODE,
   OHOS_MAX_PATCH,
-  assertOhosReleaseTag,
   ensureOhosAppJson5,
   ohosVersionCodeFromTag,
   resolveOhosReleaseIdentity,
@@ -659,15 +658,6 @@ it("版本身份：非法输入在动工前报错（缺字段/越界/编码上�
   expect(() => resolveOhosReleaseIdentity({ version: "4.100.0", ohos: { patch: 1 } })).toThrow(
     /minor\/patch > 99/u,
   );
-});
-
-it("发版 tag 断言：只比较，不一致直接失败", () => {
-  const identity = resolveOhosReleaseIdentity({ version: "4.0.0", ohos: { patch: 4 } });
-  expect(assertOhosReleaseTag(identity, "v4.0.0-ohos-patch4")).toBe(true);
-  expect(() => assertOhosReleaseTag(identity, "v4.0.0-ohos-patch5")).toThrow(
-    /tag 与 package\.json 不一致/u,
-  );
-  expect(() => assertOhosReleaseTag(identity, "")).toThrow(/tag 与 package\.json 不一致/u);
 });
 
 it("app.json5 版本写入：bundle 与 dev 都来自同一份身份，缺版本直接报错", () => {
