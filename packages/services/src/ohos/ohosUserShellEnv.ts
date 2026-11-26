@@ -1,15 +1,19 @@
 import { execFileSync } from "node:child_process";
 import {
   accessSync,
+  chmodSync,
   constants,
+  copyFileSync,
+  existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmdirSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   isOhosRuntime,
   isZCodeCuaInternalFeatureEnabled,
@@ -64,6 +68,7 @@ export const SHELL_EXPORT_SKIP_KEYS = new Set([
   // 开发包数据根与会话库（spec 24）：由引导按身份决定，用户 shell 同名变量不能覆盖。
   "ZCODE_DATA_ROOT_DIR",
   "ZCODE_SESSION_DB_PATH",
+  "HDC_KEY_DIR",
   "ZCODE_RUNTIME_ENV",
   "ZCODE_OHOS_REAL_HOME",
   "ZCODE_OHOS_HOME_GRANT_PENDING",
@@ -219,11 +224,63 @@ export function ensureOhosDevecocliLauncher(
  * 放在桥目录是因为它本来就在登录 shell 的 PATH 上；脚本只负责用 PATH 里的
  * `node` 执行随包 CLI，找不到资产或 node 时明确报错退出 127。
  */
-function buildHdcDirectLauncherScript(): string {
+const LEGACY_HDC_STATE_DIR = ".harmony";
+const HDC_STATE_FILES = ["hdckey", "hdckey.pub", "hdc-direct-targets.json"] as const;
+
+/** hdc-direct 的密钥与设备记录收在应用数据目录，不写用户 home 根下的 ~/.harmony。 */
+function ohosHdcKeyDir(realHome: string): string {
+  return join(realHome, ".zcode", "bridge", "hdc");
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replaceAll("'", "'\\''")}'`;
+}
+
+/** 把旧版 ~/.harmony 迁到应用数据目录；幂等，失败只记录不阻断启动。 */
+function migrateLegacyHdcStateDir(realHome: string, keyDir: string): void {
+  const legacyDir = join(realHome, LEGACY_HDC_STATE_DIR);
+  if (!existsSync(legacyDir)) return;
+  try {
+    mkdirSync(dirname(keyDir), { recursive: true });
+    // 新目录不存在时整目录搬运，保留权限位与未知文件。
+    if (!existsSync(keyDir)) {
+      renameSync(legacyDir, keyDir);
+      logger.info(`hdc state migrated: ${legacyDir} -> ${keyDir}`);
+      return;
+    }
+    mkdirSync(keyDir, { recursive: true });
+    let moved = 0;
+    for (const name of HDC_STATE_FILES) {
+      const from = join(legacyDir, name);
+      if (!existsSync(from)) continue;
+      const to = join(keyDir, name);
+      if (!existsSync(to)) {
+        copyFileSync(from, to);
+        // copyFileSync 不保留私有密钥的 0600；显式收紧，公钥保持 0644。
+        chmodSync(to, name === "hdckey" ? 0o600 : 0o644);
+      }
+      unlinkSync(from);
+      moved += 1;
+    }
+    try {
+      rmdirSync(legacyDir);
+    } catch {
+      // 目录里还有未知文件：保留，不替用户删。
+    }
+    if (moved > 0) logger.info(`hdc state migrated: ${moved} file(s) -> ${keyDir}`);
+  } catch (error) {
+    logger.warn(`hdc state migration skipped: ${error instanceof Error ? error.message : error}`);
+  }
+}
+
+function buildHdcDirectLauncherScript(keyDir: string): string {
   return [
     "#!/bin/sh",
     "# zcode-ohos 生成（可安全删除，下次启动重建）。",
     "# 随包 hdc-direct：TCP 直连设备 hdcd，不依赖本地 hdc server、CLT 或用户 PATH 里的 hdc。",
+    "# hdc-direct 状态（密钥/设备记录）收在应用数据目录，不写 ~/.harmony。",
+    `HDC_KEY_DIR=${shellQuote(keyDir)}`,
+    "export HDC_KEY_DIR",
     'CLI="${ZCODE_BUNDLED_RESOURCE_DIR:-}/node-runtime/hdc-direct/dist/src/cli.js"',
     'if [ ! -f "$CLI" ]; then',
     '  echo "hdc-direct: bundled runtime missing ($CLI)" >&2',
@@ -247,7 +304,14 @@ export function ensureOhosHdcDirectLauncher(realHome: string): string | undefine
   } catch {
     return undefined;
   }
-  return ensureWrapperScript(join(binDir, "hdc-direct"), buildHdcDirectLauncherScript())
+  const keyDir = ohosHdcKeyDir(realHome);
+  migrateLegacyHdcStateDir(realHome, keyDir);
+  try {
+    mkdirSync(keyDir, { recursive: true });
+  } catch {
+    return undefined;
+  }
+  return ensureWrapperScript(join(binDir, "hdc-direct"), buildHdcDirectLauncherScript(keyDir))
     ? binDir
     : undefined;
 }
@@ -357,6 +421,10 @@ export function applyOhosUserShellEnvToProcessEnv(
   // hdc-direct 放在同一桥目录（已在登录 shell PATH 上），不接管用户的 hdc（spec 11）。
   const sshWrapperBinDir = ensureOhosSshWrappers(realHome);
   const hdcBinDir = ensureOhosHdcDirectLauncher(realHome);
+  if (hdcBinDir) {
+    // 子进程（agent/Bash/MCP）即使绕过启动器直接调随包 hdc-direct，也落在应用数据目录。
+    process.env.HDC_KEY_DIR = ohosHdcKeyDir(realHome);
+  }
   const devecocliShimDir = hdcBinDir ? ensureOhosDevecocliShim(realHome) : undefined;
   if (devecocliShimDir) {
     ensureOhosDevecocliLauncher(realHome, devecocliShimDir);

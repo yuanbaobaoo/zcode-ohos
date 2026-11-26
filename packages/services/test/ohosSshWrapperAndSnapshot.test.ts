@@ -47,8 +47,30 @@ test("ensureOhosHdcDirectLauncher: 无 ssh 配置也生成 hdc-direct 启动器"
     const content = readFileSync(launcher, "utf8");
     // 只暴露随包 hdc-direct；不接管用户的 hdc、不硬编码 CLT 路径（spec 11）
     assert.match(content, /node-runtime\/hdc-direct\/dist\/src\/cli\.js/u);
+    assert.match(content, /HDC_KEY_DIR=/u);
+    assert.match(content, /\.zcode\/bridge\/hdc/u);
+    assert.equal(existsSync(join(home, ".zcode", "bridge", "hdc")), true);
     assert.doesNotMatch(content, /toolchains|commandline-tools/u);
     assert.doesNotMatch(content, /tconn|file send|install --launch/u);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test("ensureOhosHdcDirectLauncher: 把旧 ~/.harmony 迁到 .zcode/bridge/hdc", () => {
+  const home = makeFakeHome();
+  const legacy = join(home, ".harmony");
+  mkdirSync(legacy, { recursive: true });
+  writeFileSync(join(legacy, "hdckey"), "key");
+  writeFileSync(join(legacy, "hdckey.pub"), "pub");
+  writeFileSync(join(legacy, "hdc-direct-targets.json"), "[]");
+  try {
+    ensureOhosHdcDirectLauncher(home);
+    assert.equal(existsSync(legacy), false);
+    const keyDir = join(home, ".zcode", "bridge", "hdc");
+    assert.equal(readFileSync(join(keyDir, "hdckey"), "utf8"), "key");
+    assert.equal(readFileSync(join(keyDir, "hdckey.pub"), "utf8"), "pub");
+    assert.equal(readFileSync(join(keyDir, "hdc-direct-targets.json"), "utf8"), "[]");
   } finally {
     rmSync(home, { recursive: true, force: true });
   }
@@ -328,14 +350,7 @@ test("ensureOhosDevecocliShim: 生成 CLT 骨架，hdc 转发到随包 hdc-direc
     assert.equal(root, ohosDevecocliShimDir(home));
     const version = readFileSync(join(root as string, "version.txt"), "utf8");
     assert.match(version, /# Version: 26\.0\.0/u);
-    const wrapper = join(
-      root as string,
-      "sdk",
-      "default",
-      "openharmony",
-      "toolchains",
-      "hdc",
-    );
+    const wrapper = join(root as string, "sdk", "default", "openharmony", "toolchains", "hdc");
     assert.equal(existsSync(wrapper), true);
     const content = readFileSync(wrapper, "utf8");
     assert.match(content, /hdc-direct/u);

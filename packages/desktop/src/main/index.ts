@@ -16,6 +16,7 @@ import { createLocalTtftExporter } from "./localTtftExporter.js";
 // 晚于 dataBaseDir 引导会让 logger 的首个 mkdir EPERM 崩溃。
 import { waitForOhosLoginShellSnapshot } from "./desktopEarlyOhosEnvBootstrap.js";
 import "./desktopEarlyDataBaseDirBootstrap.js";
+import { resolveBootstrapSettingsFile } from "./desktopDataBaseDirBootstrap.js";
 import { ensureOhosHomeGrant } from "./desktopOhosHomeGrant.js";
 import { bootstrapOhosShareInbox } from "./desktopOhosShareInbox.js";
 import { writeOhosWindowThemeFile } from "./desktopOhosWindowTheme.js";
@@ -679,7 +680,8 @@ async function runBrowserCommandOnView(params: {
 let currentDesktopZoomLevel = 0;
 let currentDesktopWindowSize: DesktopWindowSize | undefined;
 const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
-const settingsFile = join(homedir(), ".zcode", "v2", "setting.json");
+// 跟随数据根（spec 24）：dev 包为 ~/.zcode-dev/v2/setting.json，正式包为 ~/.zcode/v2/setting.json。
+const settingsFile = resolveBootstrapSettingsFile();
 let activeAppShutdownPolicy = resolveAppShutdownPolicy("normal", process.platform);
 let activeAppShutdownKind: AppShutdownKind | null = null;
 const WINDOWS_AGENT_FORCE_KILL_TIMEOUT_MS = 2_000;

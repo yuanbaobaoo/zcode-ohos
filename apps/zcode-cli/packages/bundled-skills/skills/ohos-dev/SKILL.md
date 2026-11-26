@@ -97,7 +97,7 @@ find_sdk_from_tool() {
 
 - `hdc-direct` 支持：`list targets`、`shell "<命令>"`、`file send|recv`、
   `install [-r] <hap> [--launch <bundle> <ability>]`、`root`、`tconn`。
-- 首次运行会在 `~/.harmony/hdckey(.pub)` 生成密钥，设备弹一次「允许调试」——
+- 首次运行会在 `~/.zcode/bridge/hdc/hdckey(.pub)` 生成密钥（`HDC_KEY_DIR`），设备弹一次「允许调试」——
   让用户点允许。密钥丢了或重装会再弹一次。
 - `bm` / `aa` 是设备侧命令，统一这样走：
   `hdc-direct -t "$ZCODE_HDC_TARGET" shell "bm …"`。
@@ -172,6 +172,8 @@ find_sdk_from_tool() {
   工作区在 `Desktop` 下且 `ls` 报 `EPERM` 时，先确认权限已授予、manifest 与 Profile ACL 都包含它；
   仍失败再请用户换可写目录。**不要仅凭目录名就判断 Desktop 不可写。**
 - 你 shell 里的 `/data/local/tmp` 是应用私有视图，不是设备全局目录。
+- 临时文件用 `$TMPDIR`（host/终端为 `~/.zcode/tmp`），不要硬编码 `/tmp`：`/tmp` 是设备真实
+  userdata 目录，应用凭 `expert` 组可写，但会跨进程共享、不随应用清理。
 - 随包的 `rg`/`find`/`ugrep` 没有可执行位：用 `/bin/grep` 和 `/usr/bin/find`。
 - 有的工具链 `node` 没可执行位：首次构建前 `chmod +x` 一次。
 
@@ -182,7 +184,7 @@ find_sdk_from_tool() {
 | `缺少:node` / `缺少:设备客户端` | 工具链不可用 | 停下，告诉用户；不要写代码 |
 | `hdc-direct: not found`（127） | 桥目录启动器或随包资产缺失 | 检查 `~/.zcode/bridge/bin/hdc-direct`；报告 |
 | `hdc-direct list targets` 为空 | 没传目标 / hdcd 没监听 | `echo $ZCODE_HDC_TARGET`；带 `-t` 重试 |
-| 首次 `hdc-direct` 弹「允许调试」 | 新密钥待授权 | 让用户点允许；密钥在 `~/.harmony/hdckey` |
+| 首次 `hdc-direct` 弹「允许调试」 | 新密钥待授权 | 让用户点允许；密钥在 `~/.zcode/bridge/hdc/hdckey` |
 | `[Fail]` 连接超时 | 端口漂移 / 无线调试关闭 | 重读 `persist.hdc.port`；`tconn` 重连 |
 | `install` 报证书错误 | HAP 是 OpenHarmony 默认证书签的 | 向用户要华为签名材料；不要循环 |
 | `devecocli` 不存在 | 可选项缺失 | 用 node/npm 安装（先问用户），或改用 hvigorw |

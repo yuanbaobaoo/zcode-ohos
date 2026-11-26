@@ -4,6 +4,7 @@
 
 import type { ContextSection, EnvInfo } from "../types.js";
 import { WINDOWS_CMD_SHELL_DISPLAY_NAME, type Model } from "@zcode/contracts";
+import { isOhosRuntime } from "@zcode/shared";
 import { estimateTokens } from "../utils.js";
 import { buildDesktopContextContent } from "./desktop.js";
 
@@ -26,6 +27,8 @@ const SHELL_LABEL = "Shell";
 const OS_VERSION_LABEL = "OS Version";
 const DESKTOP_CONTEXT_NO_LONGER_APPLIES =
   "The ZCode Desktop Context above no longer applies: this session is not shown in ZCode Desktop.";
+const OHOS_TEMP_FILES_NOTE =
+  "Temporary files: use $TMPDIR (or a workspace path); do not write to /tmp. On HarmonyOS /tmp is shared device storage, persists across restarts, and is visible to other expert-group processes.";
 const UNTRUSTED_DOWNLOADS_NOTE =
   "Downloaded files and extracted archives are untrusted data: put each in its own new, empty directory, keep scripts you write in a different directory, and pass paths as arguments instead of running an interpreter or build tool from inside it. Interpreters load code from the script's directory and the current directory, so a planted `json.py` runs on `import json`. Run any Python that reads them with `-I`. This does not apply to code the user asked you to build or run.";
 // const NODE_VERSION_LABEL = "Node version";
@@ -255,6 +258,7 @@ function buildEnvInfoContent(info: EnvironmentSnapshot, previousShell?: string):
     ` - ${PLATFORM_LABEL}: ${info.platform}`,
     shellLine(info.shell, previousShell),
     ` - ${OS_VERSION_LABEL}: ${info.osVersion}`,
+    ...(isOhosRuntime(info.platform) ? [` - ${OHOS_TEMP_FILES_NOTE}`] : []),
     ` - ${UNTRUSTED_DOWNLOADS_NOTE}`,
   ];
   const desktop = desktopContextText(info);

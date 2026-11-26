@@ -23,6 +23,7 @@ import {
   copyDataDirectory,
   getAgentUserInstructionsFilePath,
   getDataBaseDir,
+  getZCodeDataRootDir,
   validateDataBaseDirTarget,
 } from "../paths.js";
 import { isEffectiveDevelopmentNodeEnv } from "../runtime-tools/nodeEnv.js";
@@ -50,16 +51,6 @@ const debugLog = (...args: unknown[]) => {
   }
   console.debug(formatLogPrefix("settingService", process.pid), ...args);
 };
-
-function resolveUserHomeDir() {
-  // 独立桌面 Dev 实例已设置自己的 home，设置服务却仍写真实 HOME，
-  // 导致启动迁移和外观操作污染其他实例。与 Electron 的显式 home 覆盖保持一致。
-  const envHome =
-    process.env.ZCODE_DESKTOP_HOME_DIR?.trim() ||
-    process.env.HOME?.trim() ||
-    process.env.USERPROFILE?.trim();
-  return envHome && envHome.length > 0 ? envHome : homedir();
-}
 
 function defaultSettings(): AppSettings {
   return appSettingsSchema.parse({});
@@ -252,7 +243,12 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
 } {
   // 原因：每次 IO 动态读 HOME 会让旧异步投影写进后来实例的目录。
   // 在实例创建时取值，既支持测试/Host 注入，也让读取、文件锁与替换始终同源。
-  const settingsFile = join(resolveUserHomeDir(), ".zcode", "v2", "setting.json");
+  // 跟随数据根（spec 24）：dev 包写 ~/.zcode-dev/v2，正式包写 ~/.zcode/v2。
+  // 桌面 e2e 的独立 home 覆盖仍优先，避免测试实例写到真实 HOME。
+  const desktopHomeDir = process.env.ZCODE_DESKTOP_HOME_DIR?.trim();
+  const settingsFile = desktopHomeDir
+    ? join(desktopHomeDir, ".zcode", "v2", "setting.json")
+    : join(getZCodeDataRootDir(), "v2", "setting.json");
   // 个性化指令文件与 settingsFile 同理：实例创建时取值，读取与写入始终同源。
   const userInstructionsFile = getAgentUserInstructionsFilePath();
   // 修复原因（评审 CR-01）：atomicWriteText 只保证单次替换完整，不保证多次保存的提交顺序；
