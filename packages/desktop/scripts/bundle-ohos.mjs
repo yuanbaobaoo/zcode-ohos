@@ -243,11 +243,11 @@ if (hvigorResult.status !== 0) {
 mkdirSync(distRoot, { recursive: true });
 const artifacts = [
   {
-    source: "electron-default-unsigned.hap",
+    source: "zcode-default-unsigned.hap",
     target: `${artifactBase}-unsigned.hap`,
     required: true,
   },
-  { source: "electron-default-signed.hap", target: `${artifactBase}.hap`, required: false },
+  { source: "zcode-default-signed.hap", target: `${artifactBase}.hap`, required: false },
 ];
 const produced = [];
 for (const { source, target, required } of artifacts) {

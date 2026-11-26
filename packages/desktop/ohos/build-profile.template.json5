@@ -61,9 +61,9 @@
   },
   modules: [
     {
-      // 模块名 electron 是设备端 bundle/electron、haps/electron/files 路径的组成部分
-      // （specs/ohos-port/02），不随目录更名；srcPath 与模块名是独立字段。
-      name: 'electron',
+      // 模块名 zcode 与产品、bundleName 一致，同时是设备端 bundle/zcode、haps/zcode/files
+      // 路径的组成部分（specs/ohos-port/02）；srcPath 与模块名是独立字段。
+      name: 'zcode',
       srcPath: './entry',
       targets: [
         {

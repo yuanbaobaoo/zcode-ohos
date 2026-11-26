@@ -25,7 +25,7 @@ export type OhosRenderCompatMode = "auto" | "software" | "hardware";
 export interface OhosDeviceProfilePaths {
   /**
    * main 读 profile 的候选：ArkTS filesDir 为 haps 形态
-   * （/data/storage/el2/base/haps/electron/files），main 的 HOME 为扁平形态
+   * （/data/storage/el2/base/haps/zcode/files），main 的 HOME 为扁平形态
    * （/data/storage/el2/base/files），两个都覆盖（同 share-inbox 候选推导）。
    */
   profileCandidates: string[];
@@ -38,7 +38,7 @@ export function resolveOhosDeviceProfilePaths(params: {
   const candidates = [`${base}/${OHOS_DEVICE_PROFILE_FILENAME}`];
   const otherCandidate = base.includes("/haps/")
     ? `${base.replace(/\/haps\/[^/]+\/files$/, "")}/files/${OHOS_DEVICE_PROFILE_FILENAME}`
-    : `${base.replace(/\/files$/, "")}/haps/electron/files/${OHOS_DEVICE_PROFILE_FILENAME}`;
+    : `${base.replace(/\/files$/, "")}/haps/zcode/files/${OHOS_DEVICE_PROFILE_FILENAME}`;
   if (!candidates.includes(otherCandidate)) candidates.push(otherCandidate);
   return { profileCandidates: candidates };
 }

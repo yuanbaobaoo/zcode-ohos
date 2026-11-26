@@ -468,7 +468,7 @@ describe("createComputerUseRuntime 平台分支", () => {
     const runtime = createComputerUseRuntime({ platform: "ohos" });
     expect(typeof runtime.execute).toBe("function");
     expect(OHOS_COMPUTER_CONTROL_BRIDGE_DIR).toBe(
-      "/data/storage/el2/base/haps/electron/files/computer-control",
+      "/data/storage/el2/base/haps/zcode/files/computer-control",
     );
   });
 

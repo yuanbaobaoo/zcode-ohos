@@ -11,7 +11,7 @@
 // - devecocli 从 AppScope/app.json5 读 bundleName（不认 product 级 bundleName），
 //   生成 dev 签名时要临时改写该文件再还原。
 // - 产出目录由 product + target 决定：product=dev + target=dev →
-//   entry/build/dev/outputs/dev/electron-dev-*.hap。
+//   entry/build/dev/outputs/dev/zcode-dev-*.hap。
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -303,20 +303,20 @@ export function mergeDevIdentityIntoBuildProfile(text, { bundleName }) {
     changed.push("dev product");
   }
 
-  // modules[electron].targets
+  // modules[zcode].targets
   const modulesOpen = findArrayForKey(next, "modules");
   if (modulesOpen === -1) throw new Error("build-profile.json5: 未找到 modules");
-  const electronModule = listArrayObjects(next, modulesOpen).find(({ start, end }) => {
+  const entryModule = listArrayObjects(next, modulesOpen).find(({ start, end }) => {
     const block = next.slice(start, end + 1);
     const name = readName(block);
     const srcPath = readStringField(block, "srcPath");
-    return name === "electron" || srcPath === "./entry";
+    return name === "zcode" || name === "electron" || srcPath === "./entry";
   });
-  if (!electronModule) throw new Error("build-profile.json5: modules 里没有 electron 模块");
-  const moduleBlock = next.slice(electronModule.start, electronModule.end + 1);
+  if (!entryModule) throw new Error("build-profile.json5: modules 里没有 zcode 模块");
+  const moduleBlock = next.slice(entryModule.start, entryModule.end + 1);
   const targetsRelative = findArrayForKey(moduleBlock, "targets");
-  if (targetsRelative === -1) throw new Error("build-profile.json5: electron 模块没有 targets");
-  const targetsOpen = electronModule.start + targetsRelative;
+  if (targetsRelative === -1) throw new Error("build-profile.json5: zcode 模块没有 targets");
+  const targetsOpen = entryModule.start + targetsRelative;
   const targets = listArrayObjects(next, targetsOpen);
   const targetBlocks = targets.map(({ start, end }) => next.slice(start, end + 1));
   const devTargetIndex = targetBlocks.findIndex((block) => readName(block) === "dev");
@@ -339,6 +339,22 @@ export function mergeDevIdentityIntoBuildProfile(text, { bundleName }) {
           next.slice(0, absoluteStart) + cleaned + next.slice(absoluteStart + applyText.length);
         changed.push("从 default target 移除 dev");
       }
+    }
+  }
+
+  // 模块名收口：旧 checkout 的本机文件可能仍是 electron，与模板/产品名对齐到 zcode。
+  const modulesOpenAfter = findArrayForKey(next, "modules");
+  const entryModuleAfter = listArrayObjects(next, modulesOpenAfter).find(({ start, end }) => {
+    const block = next.slice(start, end + 1);
+    return readStringField(block, "srcPath") === "./entry" || readName(block) === "electron";
+  });
+  if (entryModuleAfter) {
+    const block = next.slice(entryModuleAfter.start, entryModuleAfter.end + 1);
+    const renamed = block.replace(/(\bname\s*:\s*)(['"])(?:electron|entry)\2/u, "$1'zcode'");
+    if (renamed !== block) {
+      next =
+        next.slice(0, entryModuleAfter.start) + renamed + next.slice(entryModuleAfter.end + 1);
+      changed.push("module name zcode");
     }
   }
 

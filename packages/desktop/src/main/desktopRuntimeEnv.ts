@@ -65,7 +65,7 @@ export function resolveBundledResourceDir(): string | undefined {
       : undefined,
     // OHOS resfile 布局：el1 bundle 应用目录（与随包 zsh 候选同族）。
     ...(isOhosRuntime()
-      ? ["/data/storage/el1/bundle/electron/resources/resfile/resources/glm"]
+      ? ["/data/storage/el1/bundle/zcode/resources/resfile/resources/glm"]
       : []),
   ];
   for (const dir of candidates) {

@@ -13,7 +13,7 @@ import { join } from "node:path";
 
 // el2/base/files 沙箱视图会映射到扁平目录，ArkTS 的 context.filesDir 在 haps 模块目录下
 // （两者不同文件，见 share-inbox 的双候选先例）——桥必须落 haps 形态。
-export const OHOS_HAPS_FILES_DIR = "/data/storage/el2/base/haps/electron/files";
+export const OHOS_HAPS_FILES_DIR = "/data/storage/el2/base/haps/zcode/files";
 
 /** CUA 桥目录名：main（读者/截图服务）与 ArkTS（写入方）共用。 */
 export const OHOS_COMPUTER_CONTROL_DIR_NAME = "computer-control";

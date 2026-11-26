@@ -7,7 +7,7 @@ export const OHOS_SANDBOX_FILES = "/data/storage/el2/base/files";
 
 /** build-ohos --dev-identity 写进 resfile 组装副本的标记；正式包没有该文件。 */
 export const OHOS_DEV_IDENTITY_MARKER =
-  "/data/storage/el1/bundle/electron/resources/resfile/resources/app/config/dev-identity.json";
+  "/data/storage/el1/bundle/zcode/resources/resfile/resources/app/config/dev-identity.json";
 
 export const OHOS_DEV_DATA_ROOT_NAME = ".zcode-dev";
 

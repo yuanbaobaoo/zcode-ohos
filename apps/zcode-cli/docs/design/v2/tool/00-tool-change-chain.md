@@ -48,6 +48,28 @@ Agent 卡片的“执行失败”hover 仍只显示原文；只影响新产生�
   `PostToolUseFailure:<ToolName> hook additional context:`。tool_result 字节、`is_error`、`ToolCallResult` 事件和 UI 不变
   （hooks.md「失败的定义」）。
 
+## 新增内置 ohos-guide 技能（2026-11-26）
+
+给普通用户的鸿蒙使用指南：系统与文件位置、权限、终端环境、Harmonybrew。与开发向的 `ohos-dev` 分开，
+避免「看清系统环境 / 装个工具」这类请求误触应用开发流程。
+
+- 新增 `bundled-skills/skills/ohos-guide/SKILL.md`，随包内置、system scope，走既有技能发现与 SEA 打包路径。
+- 只在用户问系统使用、终端、权限或 Harmonybrew 时加载；鸿蒙应用开发仍走 `ohos-dev`，两个技能的描述互相指路。
+- 与既有内置技能一致：`source: bundled` 不进 `$` 引用面板（协议 scope 枚举不含内置），但会出现在会话
+  skills listing，由模型按需加载。
+- 不改 Skill 工具 schema、执行路径、权限与 listing 契约；listing 行随技能包内容变化，影响之后的新会话。
+
+## ohos-dev 技能触发收窄（2026-11-26）
+
+真机反馈：用户只要求「扫描当前系统环境」，模型却加载 `ohos-dev`，按技能的「环境门禁 / 查找 SDK」
+去检查 CLT、devecocli、hdc、hdc-direct，把普通环境巡检当成了鸿蒙应用开发。
+
+- 改 `bundled-skills/skills/ohos-dev/SKILL.md`：frontmatter 的 description / when_to_use 把范围写明
+  「做鸿蒙应用开发，或询问开发方式、工具链与环境」；与开发无关的系统环境查看、设备信息不要用本技能。
+  正文新增边界段，第 0 节改名「环境门禁（实际动手开发时执行）」并声明不是系统巡检清单。
+- Skill 工具 schema、执行路径、权限与 listing 契约不变；只有技能正文与 listing 行文本变化，
+  影响之后的新会话。
+
 ## Skill 结果的工作流工具未激活提示（2026-11-21）
 
 只改 `Skill` 工具结果的模型可见文本，且只在一种情况下：会话的动态工作流 mode 为 onDemand、工具面尚未激活、

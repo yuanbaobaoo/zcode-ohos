@@ -105,7 +105,7 @@ export function bootstrapOhosRuntimeEnv(): void {
   // OHOS Electron 的 resourcesPath 与打包布局不对齐（实测两候选均 not-found），
   // 显式指到内置 Provider 配置的实际落盘位置。
   const builtinProviderConfig = join(
-    "/data/storage/el1/bundle/electron/resources/resfile/resources",
+    "/data/storage/el1/bundle/zcode/resources/resfile/resources",
     "config/provider/zcode-builtin.json",
   );
   if (!process.env.ZCODE_BUILTIN_PROVIDER_CONFIG_FILE && existsSync(builtinProviderConfig)) {

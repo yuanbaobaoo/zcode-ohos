@@ -6,7 +6,7 @@
       "wants": [
         {
           "bundleName": "io.github.yuanbaobaoo.zcode.dev",
-          "moduleName": "electron",
+          "moduleName": "zcode",
           "abilityName": "EntryAbility",
           "parameters": {
             "openInNewWindow": "true"

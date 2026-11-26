@@ -32,13 +32,13 @@ test("resolveOhosDeviceProfilePaths 覆盖 flat 与 haps 双形态", () => {
   const flat = resolveOhosDeviceProfilePaths({ sandboxFilesDir: "/data/storage/el2/base/files" });
   assert.deepEqual(flat.profileCandidates, [
     "/data/storage/el2/base/files/device-profile.json",
-    "/data/storage/el2/base/haps/electron/files/device-profile.json",
+    "/data/storage/el2/base/haps/zcode/files/device-profile.json",
   ]);
   const haps = resolveOhosDeviceProfilePaths({
-    sandboxFilesDir: "/data/storage/el2/base/haps/electron/files/",
+    sandboxFilesDir: "/data/storage/el2/base/haps/zcode/files/",
   });
   assert.deepEqual(haps.profileCandidates, [
-    "/data/storage/el2/base/haps/electron/files/device-profile.json",
+    "/data/storage/el2/base/haps/zcode/files/device-profile.json",
     "/data/storage/el2/base/files/device-profile.json",
   ]);
 });

@@ -22,7 +22,7 @@ export const OHOS_SHARE_INBOX_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export interface OhosShareInboxPaths {
   /**
    * ArkTS receive() 落盘根候选：多模块应用 filesDir 带 haps/<module> 层级
-   * （/data/storage/el2/base/haps/electron/files），与 Electron main 的
+   * （/data/storage/el2/base/haps/zcode/files），与 Electron main 的
    * /data/storage/el2/base/files 不同，两个候选都覆盖。
    */
   sandboxInboxCandidates: string[];
@@ -39,7 +39,7 @@ export function resolveOhosShareInboxPaths(params: {
   // base 形如 /data/storage/el2/base/files 时补 haps 模块候选；已是 haps 形态则补扁平候选。
   const otherCandidate = base.includes("/haps/")
     ? `${base.replace(/\/haps\/[^/]+\/files$/, "")}/files/share-inbox`
-    : `${base.replace(/\/files$/, "")}/haps/electron/files/share-inbox`;
+    : `${base.replace(/\/files$/, "")}/haps/zcode/files/share-inbox`;
   if (!candidates.includes(otherCandidate)) candidates.push(otherCandidate);
   return {
     sandboxInboxCandidates: candidates,

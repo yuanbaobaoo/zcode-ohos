@@ -12,19 +12,19 @@ test("resolveOhosShareInboxPaths 演算收件目录候选并覆盖 haps 形态",
     sandboxFilesDir: "/data/storage/el2/base/files/",
     dataBaseDir: "/storage/Users/currentUser/.zcode",
   });
-  // 扁平形态（Electron main 视角）补 haps/electron 候选（ArkTS filesDir 真实落点）。
+  // 扁平形态（Electron main 视角）补 haps/zcode 候选（ArkTS filesDir 真实落点）。
   assert.deepEqual(flat.sandboxInboxCandidates, [
     "/data/storage/el2/base/files/share-inbox",
-    "/data/storage/el2/base/haps/electron/files/share-inbox",
+    "/data/storage/el2/base/haps/zcode/files/share-inbox",
   ]);
   assert.equal(flat.dataInbox, "/storage/Users/currentUser/.zcode/share-inbox");
   // haps 形态（ArkTS 视角）反向补扁平候选，保证两个视角互通。
   const haps = resolveOhosShareInboxPaths({
-    sandboxFilesDir: "/data/storage/el2/base/haps/electron/files",
+    sandboxFilesDir: "/data/storage/el2/base/haps/zcode/files",
     dataBaseDir: "/storage/Users/currentUser/.zcode",
   });
   assert.deepEqual(haps.sandboxInboxCandidates, [
-    "/data/storage/el2/base/haps/electron/files/share-inbox",
+    "/data/storage/el2/base/haps/zcode/files/share-inbox",
     "/data/storage/el2/base/files/share-inbox",
   ]);
 });

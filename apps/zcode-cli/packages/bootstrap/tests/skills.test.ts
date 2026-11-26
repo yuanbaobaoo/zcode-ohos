@@ -83,6 +83,26 @@ describe("inspectZCodeSkill", () => {
     }
   });
 
+  it("discovers the built-in ohos-guide skill as a bundled system skill", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "zcode-bootstrap-ohos-guide-"));
+
+    try {
+      const outcome = await listZCodeSkills({
+        env: { ZCODE_STORAGE_DIR: join(dir, "storage") },
+        skipUserConfig: true,
+        workingDirectory: dir,
+      });
+      const skill = outcome.skills.find((entry) => entry.name === "ohos-guide");
+
+      expect(skill).toMatchObject({ scope: "system", source: "bundled" });
+      expect(
+        skill?.path.endsWith(join("bundled-skills", "skills", "ohos-guide", "SKILL.md")),
+      ).toBe(true);
+    } finally {
+      await rm(dir, { force: true, recursive: true });
+    }
+  });
+
   it("discovers bundled content skills through default-enabled official plugins", async () => {
     const dir = await mkdtemp(join(tmpdir(), "zcode-bootstrap-document-skills-"));
 

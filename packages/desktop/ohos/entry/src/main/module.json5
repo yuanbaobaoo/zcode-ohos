@@ -1,6 +1,6 @@
 {
   "module": {
-    "name": "electron",
+    "name": "zcode",
     "type": "entry",
     "srcEntry": "./ets/Application/AbilityStage.ets",
     "description": "$string:module_desc",

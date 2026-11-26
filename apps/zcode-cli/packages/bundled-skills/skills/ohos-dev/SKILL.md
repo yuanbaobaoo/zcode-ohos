@@ -1,7 +1,7 @@
 ---
 name: ohos-dev
-description: "在本机开发、构建、签名、安装、调试鸿蒙应用时使用：从用户 PATH 或 hdc/hvigorw 所在位置自动发现 OHOS SDK，创建 ArkTS 工程，用 devecocli 或 hvigorw 构建，处理签名，用应用自带的 hdc-direct 驱动设备（安装、shell、bm、aa、文件收发），读 hilog，以及沙箱里的坑（home 路径、可执行位、可写目录、hdc-direct 与用户自有 hdc 的区别）。"
-when_to_use: "仅用于在本机做鸿蒙应用开发闭环；通用桌面操作交给电脑控制（Computer Use）。"
+description: "在鸿蒙 PC 上创建、构建、签名、安装、调试鸿蒙应用（ArkTS/HAP），或了解其开发方式与环境时使用：发现 OHOS SDK，用 devecocli 或 hvigorw 构建，用应用自带的 hdc-direct 驱动设备，读 hilog，避开沙箱坑。"
+when_to_use: "用户要做鸿蒙应用开发，或询问开发方式、工具链与环境时使用；与开发无关的系统环境查看、设备信息、日常桌面操作不要用本技能，直接用 Bash 采集或交给 Computer Use。"
 ---
 
 # 在本机开发鸿蒙应用
@@ -10,7 +10,14 @@ when_to_use: "仅用于在本机做鸿蒙应用开发闭环；通用桌面操作
 OHOS SDK、`devecocli`、`hvigorw`、`python` 都可以由用户以任意方式提供（命令行工具、
 DevEco Studio、brew、npm、手工解包）。**要做的是发现它们，而不是假定某一种安装布局。**
 
-## 0. 环境门禁（写任何代码之前）
+> **边界**：本技能服务鸿蒙应用开发——既包括实际创建、构建、签名、安装、调试，也包括用户询问开发方式、
+> 工具链和环境。与开发无关的普通系统巡检（只想看系统版本、设备信息或做桌面操作）不要走下面的环境门禁
+> 和 SDK 发现：系统使用、终端、Harmonybrew 的问题加载 `ohos-guide`，其余用普通 Bash 采集或交给 Computer Use。
+
+## 0. 环境门禁（实际动手开发时执行）
+
+> 只是了解开发流程、问概念时不必跑本节；确认要做工程、构建或装机时再执行。
+> 这不是系统巡检清单——与开发无关的系统/设备环境查询跳过本节和 §1。
 
 ```sh
 command -v node || echo 缺少:node
@@ -111,8 +118,9 @@ find_sdk_from_tool() {
    devecocli create --project-path ~/Documents/Demo --app-name Demo --bundle-name com.example.demo
    ```
 
-   工程写到用户指定的可写工作区；`Desktop` 及其子目录在真机上不可读写（EPERM），
-   权限 `drwxrws--x`，应用 uid 没有写位 → EPERM）。
+   工程写到用户指定的可写工作区。`Desktop` 受专用权限 `READ_WRITE_DESKTOP_DIRECTORY` 控制：
+   已授予（且签名 Profile 的 allowed-acls 带上）时可以正常读写；未授予时 `readdir`/`mkdir` 报 EPERM，
+   此时再请用户换到 `Documents`，不要默认说 Desktop 不可写。
 2. **构建**：`cd <工程> && devecocli build --build-mode debug`。
    没有 `devecocli` 时，用第 1 步找到的 SDK：
 
@@ -158,11 +166,11 @@ find_sdk_from_tool() {
   zcode 不支持。
 
 - `Desktop` 需要**专用受限权限** `ohos.permission.READ_WRITE_DESKTOP_DIRECTORY`
-  （user_grant / system_basic），且必须随 debug Profile 的 allowed-acls 下发；只有
-  `ACCESS_USER_FULL_DISK` 时，真机对 `Desktop` 的 `readdir`/`mkdir` 仍是 `EPERM`，
-  而 `Documents`/`Download`/家目录其它目录可写。本应用已声明该权限（真机 7.0.0.115
-  验证通过）。工作区若在 `Desktop` 下且 `ls` 报 `EPERM`，先确认该权限在 manifest 且
-  Profile ACL 包含它；仍失败再请用户换可写目录。
+  （user_grant / system_basic），必须随 debug Profile 的 allowed-acls 下发。**已授予时可以正常
+  readdir/mkdir**；未授予时即使有 `ACCESS_USER_FULL_DISK`，真机对 `Desktop` 仍是 `EPERM`，
+  而 `Documents`/`Download`/家目录其它目录可写。本应用已声明该权限（真机 7.0.0.115 验证通过）。
+  工作区在 `Desktop` 下且 `ls` 报 `EPERM` 时，先确认权限已授予、manifest 与 Profile ACL 都包含它；
+  仍失败再请用户换可写目录。**不要仅凭目录名就判断 Desktop 不可写。**
 - 你 shell 里的 `/data/local/tmp` 是应用私有视图，不是设备全局目录。
 - 随包的 `rg`/`find`/`ugrep` 没有可执行位：用 `/bin/grep` 和 `/usr/bin/find`。
 - 有的工具链 `node` 没可执行位：首次构建前 `chmod +x` 一次。

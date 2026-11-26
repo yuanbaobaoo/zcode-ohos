@@ -23,12 +23,12 @@ function nodeRequire(specifier: string): unknown {
 // 候选须惰性求值（esbuild CJS 里 import.meta 为空对象，加载期求值 agent CLI 即崩）；
 // 与 adapter 覆盖同一布局集，含 HarmonyOS 7 PC 抽取布局（第三条，issue #1）。
 export const OHOS_SQLITE_CANDIDATES = [
-  "/data/storage/el1/bundle/electron/resources/resfile/resources/app/zcode_sqlite.node",
-  "/data/storage/el1/bundle/electron/libs/arm64-v8a/zcode_sqlite.node",
+  "/data/storage/el1/bundle/zcode/resources/resfile/resources/app/zcode_sqlite.node",
+  "/data/storage/el1/bundle/zcode/libs/arm64-v8a/zcode_sqlite.node",
   "/data/storage/el1/bundle/libs/arm64/zcode_sqlite.node",
 ] as const;
 export const OHOS_ADAPTER_CANDIDATES = [
-  "/data/storage/el1/bundle/electron/libs/arm64-v8a/ohos_sqlite_adapter.node",
+  "/data/storage/el1/bundle/zcode/libs/arm64-v8a/ohos_sqlite_adapter.node",
   "/data/storage/el1/bundle/libs/arm64/ohos_sqlite_adapter.node",
 ] as const;
 

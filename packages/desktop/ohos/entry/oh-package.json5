@@ -2,7 +2,7 @@
   "license": "",
   "devDependencies": {},
   "author": "",
-  // 与 hvigor 模块名（electron，设备路径身份）解耦的构建期包名，随目录名取 entry。
+  // 构建期包名随目录名取 entry；hvigor 模块名是 zcode（设备路径身份）。
   "name": "entry",
   "description": "ZCode OHOS 入口 HAP 模块（ability 注册、窗口与系统集成）",
   "main": "",

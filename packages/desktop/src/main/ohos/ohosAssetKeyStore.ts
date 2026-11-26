@@ -16,8 +16,8 @@ interface OhosAssetKeyRing {
 
 const ASSET_KEYRING_FILE = "ohos_asset_keyring.node";
 const LAYOUT_CANDIDATES = [
-  `/data/storage/el1/bundle/electron/resources/resfile/resources/app/${ASSET_KEYRING_FILE}`,
-  `/data/storage/el1/bundle/electron/libs/arm64-v8a/${ASSET_KEYRING_FILE}`,
+  `/data/storage/el1/bundle/zcode/resources/resfile/resources/app/${ASSET_KEYRING_FILE}`,
+  `/data/storage/el1/bundle/zcode/libs/arm64-v8a/${ASSET_KEYRING_FILE}`,
   `/data/storage/el1/bundle/libs/arm64/${ASSET_KEYRING_FILE}`,
 ] as const;
 const SYSTEM_SERVICE = "ZCode Credential Encryption";

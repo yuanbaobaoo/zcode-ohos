@@ -42,6 +42,8 @@ const FULL_THRESHOLD_BYTES = 50 * 1024 * 1024;
 // 正式包由 ohos:bundle 维护；两者同机共存（specs/ohos-port/19）。
 const RELEASE_BUNDLE_NAME = readOhosBundleName(ohosRoot);
 const OHOS_BUNDLE_NAME = devBundleNameFrom(RELEASE_BUNDLE_NAME);
+/** HAP 模块名（spec 19）；与产品/bundleName 对齐，改名后旧安装需先卸载。 */
+const OHOS_MODULE_NAME = "zcode";
 
 const args = new Set(process.argv.slice(2));
 const device = (() => {
@@ -210,6 +212,19 @@ function isAppInstalled(targetSerial) {
   );
 }
 
+// 已装包的 HAP 模块名。模块名变更（electron → zcode）后 install -r 会报 9568267
+// "install entry already exist"，fullPath 需要先卸载旧开发包。
+function installedModuleName(targetSerial) {
+  const result = spawnSync(
+    hdc,
+    ["-t", targetSerial, "shell", "bm", "dump", "-n", OHOS_BUNDLE_NAME],
+    { encoding: "utf8", stdio: "pipe" },
+  );
+  if (result.status !== 0) return null;
+  const match = /"moduleName"\s*:\s*"([^"]+)"/u.exec(result.stdout ?? "");
+  return match?.[1] ?? null;
+}
+
 const startedAt = Date.now();
 
 // ── 1. resfile 重组（out/ 需已构建；--build 连生产构建一起跑）──
@@ -275,6 +290,12 @@ const hqfNeedsFull =
 function applyPath() {
   if (changed.length === 0) {
     log("apply", "无变更——设备已是最新（要强制装机去掉 --hqf）");
+    return;
+  }
+  const installedModule = installedModuleName(serial);
+  if (installedModule && installedModule !== OHOS_MODULE_NAME) {
+    log("apply", `模块名 ${installedModule} → ${OHOS_MODULE_NAME}：回退全量`);
+    fullPath();
     return;
   }
   const run = (command, commandArgs, options = {}) => {
@@ -365,7 +386,7 @@ function applyPath() {
       "--mode",
       "module",
       "-p",
-      "module=electron@dev",
+      `module=${OHOS_MODULE_NAME}@dev`,
       "-p",
       "product=dev",
       "-p",
@@ -378,7 +399,10 @@ function applyPath() {
     ],
     { cwd: ohosRoot },
   );
-  const hqf = join(ohosRoot, "entry/build/dev/outputs/dev/electron-dev-signed.hqf");
+  const hqf = join(
+    ohosRoot,
+    `entry/build/dev/outputs/dev/${OHOS_MODULE_NAME}-dev-signed.hqf`,
+  );
   if (!hqfBuilt || !existsSync(hqf)) {
     log("apply", "hqf 生成失败（看上方输出），回退全量");
     fullPath();
@@ -446,7 +470,7 @@ function fullPath() {
   // 未签名 HAP 装不上，静默退未签名只会把问题推迟到 install 阶段，这里提前报可行动错误。
   // HAP 只打一次，逐台覆盖；单台失败不阻断其余设备，最后汇总报错。
   const outputs = join(ohosRoot, "entry/build/dev/outputs/dev");
-  const hap = join(outputs, "electron-dev-signed.hap");
+  const hap = join(outputs, `${OHOS_MODULE_NAME}-dev-signed.hap`);
   if (!existsSync(hap)) {
     fail(
       "未产出签名的 dev HAP：确认 devecocli 已登录且设备已连接；" +
@@ -455,9 +479,22 @@ function fullPath() {
   }
   const failedDevices = [];
   for (const target of devices) {
+    const installedModule = installedModuleName(target);
+    if (installedModule && installedModule !== OHOS_MODULE_NAME) {
+      log(
+        "migrate",
+        `模块名 ${installedModule} → ${OHOS_MODULE_NAME}：先卸载旧开发包（数据根 ~/.zcode-dev 保留）`,
+      );
+      runHdc(["-t", target, "uninstall", OHOS_BUNDLE_NAME]);
+    }
     log("full", `hdc install -r + aa start → ${target}（${hap.split("/").pop()}）`);
     runHdc(["-t", target, "shell", `aa force-stop ${OHOS_BUNDLE_NAME}`], false);
     if (!runHdc(["-t", target, "install", "-r", hap])) {
+      failedDevices.push(target);
+      continue;
+    }
+    // hdc install 失败时退出码可能仍是 0；以实际模块名为准，避免把旧包当成装好。
+    if (installedModuleName(target) !== OHOS_MODULE_NAME) {
       failedDevices.push(target);
       continue;
     }

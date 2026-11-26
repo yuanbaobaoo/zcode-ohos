@@ -84,7 +84,7 @@ async SetImage(
         quickOperation: {
           title: this.TITLE,
           height: this.quickOperationHeight,
-          moduleName: "electron",
+          moduleName: "zcode",
           abilityName: "",
         },
         statusBarGroupMenu: [],
@@ -211,7 +211,7 @@ async SetImage(
   private transformMenuItem(jsonItem: MenuRawData): statusBarManager.StatusBarMenuItem | statusBarManager.StatusBarSubMenuItem {
     const menuAction: statusBarManager.StatusBarMenuAction = {
       abilityName: 'StatusBarEntryAbility',
-      moduleName: 'entry',
+      moduleName: 'zcode',
       notifyOnly: true,
       menuCode: jsonItem.commandId?.toString()
     };

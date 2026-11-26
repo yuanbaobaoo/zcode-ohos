@@ -8,7 +8,7 @@ import { join } from "node:path";
 // host/agent 进程视角的桥目录；ArkTS 侧为 context.filesDir/computer-control（同一文件，
 // spec 07 双视图先例）。
 export const OHOS_COMPUTER_CONTROL_BRIDGE_DIR =
-  "/data/storage/el2/base/haps/electron/files/computer-control";
+  "/data/storage/el2/base/haps/zcode/files/computer-control";
 
 const TOKEN_FILE = "token.json";
 const STATUS_FILE = "status.json";

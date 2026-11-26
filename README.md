@@ -157,7 +157,7 @@ pnpm ohos:run -- --hqf --device 127.0.0.1:5555   # 改了构建产物（out/）�
 
 ## 自行签名安装（权限提示）
 
-Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 6 个 `system_basic` 受限权限，
+Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 7 个 `system_basic` 受限权限，
 **签名用的 Profile 必须在 `allowed-acls` 里逐条写上**，否则装机直接报 9568289。
 
 | 受限权限                                            | 用途                                 | 备注                                                       |
@@ -168,6 +168,7 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 | `ohos.permission.CONTROL_DEVICE`                    | 电脑控制（输入注入）                 | 缺了电脑控制不可用                                         |
 | `ohos.permission.READ_WRITE_USER_FILE`              | 读写真实用户 home                    | 缺了用户 shell 环境注入失效                                |
 | `ohos.permission.READ_PASTEBOARD`                   | 读取剪贴板                           |                                                            |
+| `ohos.permission.READ_WRITE_DESKTOP_DIRECTORY`      | Desktop 目录读写                     | 未授予时 Desktop 报 EPERM，只有全盘权限不够                |
 
 前两项是应用能跑起来的底线，**不要为了绕过安装限制删掉它们**——删了也照样卡在其余受限权限上。
 

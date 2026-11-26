@@ -74,7 +74,13 @@ describe("dev 身份派生", () => {
 describe("build-profile 合并", () => {
   it("补齐 dev product/target，并把 dev 从 default target 移除", () => {
     const { text, changed } = mergeDevIdentityIntoBuildProfile(PROFILE, { bundleName: DEV });
-    expect(changed).toEqual(["dev product", "entry 的 dev target", "从 default target 移除 dev"]);
+    expect(changed).toEqual([
+      "dev product",
+      "entry 的 dev target",
+      "从 default target 移除 dev",
+      "module name zcode",
+    ]);
+    expect(text).toContain("name: 'zcode'");
     expect(text).toContain(`bundleName: '${DEV}'`);
     expect(text).toContain("$string:app_name_dev");
     const products = text.slice(text.indexOf("products:"), text.indexOf("buildModeSet:"));
@@ -109,7 +115,7 @@ describe("build-profile 合并", () => {
 `;
     expect(findMatchingBracket(noisy, noisy.indexOf("["))).toBeGreaterThan(0);
     const { changed, text } = mergeDevIdentityIntoBuildProfile(noisy, { bundleName: DEV });
-    expect(changed).toEqual(["dev product", "entry 的 dev target"]);
+    expect(changed).toEqual(["dev product", "entry 的 dev target", "module name zcode"]);
     // 注释原样保留，dev product 追加到真正的 products 数组里。
     expect(text).toContain("// products: [] 只是注释");
     const products = text.slice(text.indexOf("app:"), text.indexOf("modules:"));
