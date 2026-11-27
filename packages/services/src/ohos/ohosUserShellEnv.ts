@@ -113,7 +113,7 @@ function buildSshWrapperScript(realHome: string, tool: "ssh" | "scp"): string {
     "# /storage/Users 属主被虚拟化层固定为 20001006，ssh 读默认路径 config 会因",
     "# 「属主!=进程uid」直接退出（Bad owner or permissions，chmod 也救不了）；",
     "# -F 显式指向同一文件可跳过校验。HiShell 侧靠 rc alias 做同样的事，但",
-    "# alias 不随 env 继承，spawn 的子进程只有 wrapper 这一条路。详见 specs/ohos-port/02。",
+    "# alias 不随 env 继承，spawn 的子进程只有 wrapper 这一条路。详见 specs/ohos-port/implemented/02。",
     `for s in ${candidates.join(" ")}; do`,
     `  if [ -x "$s" ]; then exec "$s" -F ${configPath} "$@"; fi`,
     "done",
@@ -326,7 +326,7 @@ function ensureWrapperScript(path: string, content: string): boolean {
     }
     if (upToDate) return true; // 幂等：内容一致且可执行则不重写
     // 平台对已存在文件的 chmod 不可靠（实证 chmod 600 落成 660），权限不达标时
-    // 删除重建，让 open(2) 的 mode 参数在创建时生效（specs/ohos-port/03）。
+    // 删除重建，让 open(2) 的 mode 参数在创建时生效（specs/ohos-port/implemented/03）。
     try {
       unlinkSync(path);
     } catch {
@@ -388,7 +388,7 @@ function removeLegacySshWrappers(realHome: string): void {
 
 /**
  * 终端 shell 决策（OHOS）：main 落盘的 hint 是唯一来源——只有 main 视图能验证系统
- * zsh 可执行，终端 shell 也在 main 域启动（specs/ohos-port/02）。返回 null 走通用候选链。
+ * zsh 可执行，终端 shell 也在 main 域启动（specs/ohos-port/implemented/02）。返回 null 走通用候选链。
  */
 export function resolveOhosTerminalShell(): string | null {
   if (!isOhosRuntime()) return null;

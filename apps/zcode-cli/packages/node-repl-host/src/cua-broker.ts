@@ -25,7 +25,7 @@ export interface NodeReplCuaBroker {
   close(): Promise<void>;
 }
 
-// OHOS（specs/ohos-port/15）：真实 home 拦截 AF_UNIX 路径型 bind（spec 03），socket 目录由
+// OHOS（specs/ohos-port/implemented/15）：真实 home 拦截 AF_UNIX 路径型 bind（spec 03），socket 目录由
 // host 引导下发（ZCODE_OHOS_SOCKET_DIR，el2 tmp），规则与 bootstrap 的 browser broker 一致。
 // 这里必须走该目录，否则 bind 失败而 js cell 仍会拿到一个不存在的 socketPath，SDK 只能报
 // "runtime bridge unavailable"（真机实证）。

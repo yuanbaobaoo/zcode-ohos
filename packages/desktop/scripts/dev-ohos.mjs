@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // OHOS 快速迭代环：resfile 重组 → 全量 HAP 装机到 hdc 可见的所有设备（默认，~30s）。
 // 显式 --hqf 才走增量热推（变更 → 签名 hqf → quickfix 装入运行中应用 → 重启，~8s）。
-// 真机实证细节（hqf 协议、hvigor 增量盲区）见 specs/ohos-port/01-构建与打包.md。
+// 真机实证细节（hqf 协议、hvigor 增量盲区）见 specs/ohos-port/implemented/01-构建与打包.md。
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -39,7 +39,7 @@ const FULL_THRESHOLD_FILES = 200;
 const FULL_THRESHOLD_BYTES = 50 * 1024 * 1024;
 // 应用包名从 AppScope/app.template.json5 派生开发身份（唯一来源 + .dev），hdc 命令
 // （bm dump / aa force-stop / aa start）不再各自抄字面量。ohos:run 只操作开发包，
-// 正式包由 ohos:bundle 维护；两者同机共存（specs/ohos-port/19）。
+// 正式包由 ohos:bundle 维护；两者同机共存（specs/ohos-port/implemented/19）。
 const RELEASE_BUNDLE_NAME = readOhosBundleName(ohosRoot);
 const OHOS_BUNDLE_NAME = devBundleNameFrom(RELEASE_BUNDLE_NAME);
 /** HAP 模块名（spec 19）；与产品/bundleName 对齐，改名后旧安装需先卸载。 */
@@ -446,7 +446,7 @@ function fullPath() {
   ]) {
     rmSync(cache, { recursive: true, force: true });
   }
-  // 开发态装机版本：与正式包同源 + `-dev`，versionCode 固定 1e9（specs/ohos-port/04）。
+  // 开发态装机版本：与正式包同源 + `-dev`，versionCode 固定 1e9（specs/ohos-port/implemented/04）。
   ensureOhosAppJson5(ohosRoot, { ...devVersion, log: (message) => log("full", message) });
   log("full", "hvigorw assembleHap（已清缓存，正确性优先）");
   const hvigorResult = spawnCltTool(
@@ -474,7 +474,7 @@ function fullPath() {
   if (!existsSync(hap)) {
     fail(
       "未产出签名的 dev HAP：确认 devecocli 已登录且设备已连接；" +
-        "签名材料异常时加 --resign 重新生成（specs/ohos-port/19）。",
+        "签名材料异常时加 --resign 重新生成（specs/ohos-port/implemented/19）。",
     );
   }
   const failedDevices = [];

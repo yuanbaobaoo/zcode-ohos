@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/08-全盘文件权限引导.md —— 一次性 toast 的展示门槛
+// spec：specs/ohos-port/implemented/08-文件与目录权限.md —— 一次性 toast 的展示门槛
 import { describe, expect, it } from "vitest";
 import { shouldShowOhosFullDiskPrompt } from "../src/OhosFullDiskAccessPrompt.js";
 

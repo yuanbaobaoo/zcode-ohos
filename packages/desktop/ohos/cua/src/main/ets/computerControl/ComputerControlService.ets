@@ -28,7 +28,7 @@ const SHOTS_DIR_NAME: string = 'shots';
 // 真屏 3120x2080 在 q80 下单帧可达 500KB+，Node 桥/IPC 容易卡住；
 // 降到 60 保持可读性，同时让 Agent 连续观察稳定。
 const SCREENSHOT_JPEG_QUALITY: number = 60;
-// 上游虚拟屏预览用 1280×800；真屏 3120×2080 原图会把 Node/模型侧撑爆。
+// 真屏 3120×2080 原图会把 Node/模型侧撑爆。
 // 截图缩到 1280 宽，坐标由 Node 侧按 display_width / width 反算。
 const SCREENSHOT_MAX_WIDTH: number = 1280;
 // 录屏（帧流，spec 15 M4）：CUSTOM_SCREEN_RECORDING 是 manual_settings+system_basic，
@@ -47,8 +47,6 @@ const CONTROL_DEVICE_PERMISSION: Permissions = 'ohos.permission.CONTROL_DEVICE';
 // 屏幕捕获（spec 15 M3）：AVScreenCapture 的自定义录制要求该 user_grant 权限；缺失时取帧
 // 调用永不返回（系统日志 Verify custom screen recording failed）。
 const SCREEN_CAPTURE_PERMISSION: Permissions = 'ohos.permission.CUSTOM_SCREEN_CAPTURE';
-// 虚拟屏预览悬浮窗（spec 25）：user_grant，运行期请求；拒绝只关预览，不阻塞输入/取帧。
-// 虚拟屏默认尺寸：1280x800 在 PC 上可容纳常规三栏应用，帧缓冲约 4MB。
 // 拉起应用时的默认 entry ability（鸿蒙应用约定；可用 launch 参数覆盖）。
 const DEFAULT_LAUNCH_ABILITY: string = 'EntryAbility';
 
@@ -668,12 +666,12 @@ export class ComputerControlService {
       await uiCtx.startAbility(want);
       return;
     }
-    // 虚拟屏默认用自由窗口拉起：让桌面/壁纸仍然可见，而不是整屏盖住。
+    // 默认用自由窗口拉起：让桌面/壁纸仍然可见，而不是整屏盖住。
     // Stage 模型不支持 windowMode=102（FA 语义）；API 14+ 用 supportWindowModes 声明 FLOATING。
     const options: StartOptions = {
       displayId: displayId,
       supportWindowModes: [bundleManager.SupportWindowMode.FLOATING],
-      // windowWidth/Height 单位是 vp；1280px 虚拟屏在 2x 密度下约 640vp，
+      // windowWidth/Height 单位是 vp；1280px 在 2x 密度下约 640vp，
       // 900vp 会被系统夹到整屏，看起来仍是全屏。用 420x300vp 留出桌面。
       windowLeft: 80,
       windowTop: 80,
@@ -683,7 +681,7 @@ export class ComputerControlService {
     await uiCtx.startAbility(want, options);
   }
 
-  // ————————————————————————— 虚拟屏（spec 25） —————————————————————————
+  // ————————————————————————— Agent 指针（spec 13） —————————————————————————
 
   private async ensureCursorWindow(): Promise<window.Window> {
     if (this.cursorWindow !== undefined) {
@@ -769,7 +767,7 @@ export class ComputerControlService {
     }
   }
 
-  // 输入/截图目标 display：虚拟屏已下线，只接受显式 displayId，默认真实屏。
+  // 输入/截图目标 display：只接受显式 displayId，默认真实屏。
   private targetDisplayId(requested: Object | undefined): number {
     return typeof requested === 'number' ? requested : 0;
   }

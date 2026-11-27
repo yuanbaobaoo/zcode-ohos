@@ -2078,12 +2078,12 @@ exceptions:
     paths:
       - packages/desktop/src/main/ohos/ohosAssetKeyStore.ts
       - packages/desktop/src/main/ohos/ohosCredentialBootstrap.ts
-    reason: 鸿蒙凭据主密钥适配（specs/ohos-port/16）：Asset Store NAPI 绑定的候选布局解析与凭据 cipher factory，只做平台后端选择、不承载业务状态；接管 desktop main 不在本次范围内。
+    reason: 鸿蒙凭据主密钥适配（specs/ohos-port/implemented/16）：Asset Store NAPI 绑定的候选布局解析与凭据 cipher factory，只做平台后端选择、不承载业务状态；接管 desktop main 不在本次范围内。
   - id: ohos-dev-data-root
     rule: unmanaged-new-file
     paths:
       - packages/services/src/ohos/ohosDevDataRoot.ts
-    reason: 开发包数据根（specs/ohos-port/24）：读包内身份标记决定 ~/.zcode-dev 并注入数据根/会话库 env，平台薄适配、不承载业务状态；接管整个 desktop main 不在本次范围内。
+    reason: 开发包数据根（specs/ohos-port/implemented/24）：读包内身份标记决定 ~/.zcode-dev 并注入数据根/会话库 env，平台薄适配、不承载业务状态；接管整个 desktop main 不在本次范围内。
   - id: region-copy-suggested-prompts-edit
     rule: unmanaged-new-file
     paths: [packages/ui/src/v4/featureSuggestedPrompts.ts]
@@ -2133,7 +2133,7 @@ exceptions:
     rule: unmanaged-new-file
     paths:
       - packages/desktop/src/main/desktopOhosDeviceProfile.ts
-    reason: OHOS 平台薄适配：读取 ArkTS 写入沙箱的设备画像并给出模拟器判据，供渲染降级引导与终端 PTY 中继分派共用（模拟器沙箱拒绝 main 域 spawn，specs/ohos-port/03、09 §12.6）。只读平台事实、不承载业务语义；接管整个 desktop main 目录不在本次范围内。
+    reason: OHOS 平台薄适配：读取 ArkTS 写入沙箱的设备画像并给出模拟器判据，供渲染降级引导与终端 PTY 中继分派共用（模拟器沙箱拒绝 main 域 spawn，specs/ohos-port/implemented/03、09 §12.6）。只读平台事实、不承载业务语义；接管整个 desktop main 目录不在本次范围内。
   - id: ohos-agent-hishell-parity
     rule: unmanaged-new-file
     paths:
@@ -2141,7 +2141,12 @@ exceptions:
       - packages/services/src/ohos/ohosTmpDir.ts
       - packages/services/src/ohos/ohosExecShim.ts
       - apps/zcode-cli/packages/core/src/tool/handlers/ohos-bash-diagnostic.ts
-    reason: agent/终端对齐用户 zsh 环境的平台薄适配：OHOS 默认 spawn cwd、临时/socket 目录、LD_PRELOAD exec shim 注入（native/ohos-exec-shim 改写缺失解释器的 shebang）、Bash 失败输出命中 /usr/bin/env 时的一行提示。均为平台语义、不承载业务逻辑，机制见 specs/ohos-port/02、03。
+    reason: agent/终端对齐用户 zsh 环境的平台薄适配：OHOS 默认 spawn cwd、临时/socket 目录、LD_PRELOAD exec shim 注入（native/ohos-exec-shim 改写缺失解释器的 shebang）、Bash 失败输出命中 /usr/bin/env 时的一行提示。均为平台语义、不承载业务逻辑，机制见 specs/ohos-port/implemented/02、03。
+  - id: ohos-terminal-broker
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/src/main/desktopOhosTerminalBroker.ts
+    reason: OHOS 终端 broker 的平台薄适配（specs/ohos-port/implemented/02 §9）：Main 只启动用户 CLT Node 的 broker 子进程并转发 MessagePort，broker 持有系统 /usr/bin/zsh，Host 仍是终端服务所有者；不承载业务状态，接管整个 desktop main 目录不在本次范围内。
   - id: ohos-service-platform-helpers
     rule: unmanaged-new-file
     paths:
@@ -2150,7 +2155,7 @@ exceptions:
       - packages/services/src/terminal/ohosTerminalProfile.ts
       - packages/services/src/terminal/ohosTerminalService.ts
       - packages/services/src/zcode-agent/ohosAgentWorker.ts
-    reason: OHOS 平台薄适配 helper：把原先散落在 terminal/ssh/agent 业务文件里的 isOhosRuntime 分支收进平台前缀文件，业务只调用 helper；不承载业务状态，机制见 specs/ohos-port/02、03。
+    reason: OHOS 平台薄适配 helper：把原先散落在 terminal/ssh/agent 业务文件里的 isOhosRuntime 分支收进平台前缀文件，业务只调用 helper；不承载业务状态，机制见 specs/ohos-port/implemented/02、03。
   - id: ohos-telemetry-outbound-platform
     rule: unmanaged-new-file
     paths: [apps/zcode-cli/packages/adapters/src/exec/bash-resource-telemetry.ts]
@@ -2162,15 +2167,25 @@ exceptions:
       - apps/zcode-cli/packages/core/src/capabilities/ohos-device/index.ts
       - apps/zcode-cli/packages/core/src/capabilities/ohos-device/hdc-direct.ts
       - apps/zcode-cli/packages/core/src/capabilities/ohos-device/context-section.ts
-    reason: 鸿蒙设备通道的平台薄适配（specs/ohos-port/11-hdc-direct-接入.md）。沙箱禁止 AF_UNIX bind，hdc server 无法启动，安装/调试改由随包 hdc-direct 在 agent 进程内直连 hdcd。schema 归 contracts（工具 schema 统一归属），实现、开关与系统提示词 section 收在 core/src/capabilities/ohos-device/ 单一目录，外部只经 ohosDeviceTools() 与 buildOhosDeviceContextSection()，可由 ZCODE_OHOS_HDC_BRIDGE 整体停用。均为平台语义、不承载业务逻辑；zcode-cli 在策略中整体未纳入受管模块，接管整个 apps/zcode-cli 不在本次范围内。
+    reason: 鸿蒙设备通道的平台薄适配（specs/ohos-port/implemented/11-设备通道.md）。沙箱禁止 AF_UNIX bind，hdc server 无法启动，安装/调试改由随包 hdc-direct 在 agent 进程内直连 hdcd。schema 归 contracts（工具 schema 统一归属），实现、开关与系统提示词 section 收在 core/src/capabilities/ohos-device/ 单一目录，外部只经 ohosDeviceTools() 与 buildOhosDeviceContextSection()，可由 ZCODE_OHOS_HDC_BRIDGE 整体停用。均为平台语义、不承载业务逻辑；zcode-cli 在策略中整体未纳入受管模块，接管整个 apps/zcode-cli 不在本次范围内。
   - id: ohos-computer-use-producer
     rule: unmanaged-new-file
     paths:
       - packages/zcode-cua/ohos-computer-use.js
       - packages/zcode-cua/test/ohos-computer-use.test.ts
-      - packages/desktop/ohos/entry/src/main/ets/computerControl/ComputerControlService.ets
-      - packages/desktop/src/main/desktopOhosComputerControlShots.ts
+      - packages/desktop/ohos/cua/BuildProfile.ets
+      - packages/desktop/ohos/cua/Index.ets
+      - packages/desktop/ohos/cua/build-profile.json5
+      - packages/desktop/ohos/cua/hvigorfile.ts
+      - packages/desktop/ohos/cua/oh-package.json5
+      - packages/desktop/ohos/cua/src/main/ets/computerControl/ComputerControlService.ets
+      - packages/desktop/ohos/cua/src/main/ets/ui/CuaCursorOverlay.ets
+      - packages/desktop/ohos/cua/src/main/module.json5
+      - packages/desktop/ohos/cua/src/main/resources/base/media/agent_cursor.png
+      - packages/desktop/ohos/entry/src/main/ets/cuahelper/CuaHelperAbility.ets
+      - packages/desktop/ohos/entry/src/main/ets/pages/CursorOverlay.ets
       - packages/desktop/src/main/desktopOhosComputerControlPermission.ts
+      - packages/ui/src/settings/computerUseAvailability.ts
       - packages/ui/src/hooks/useOhosComputerControlStatus.ts
       - packages/ui/src/lib/ohosComputerControlStatusStore.ts
       - apps/zcode-cli/packages/node-repl-host/src/ohos-identity.ts
@@ -2178,8 +2193,7 @@ exceptions:
       - packages/desktop/src/main/ohos/paths.ts
       - packages/desktop/src/main/ohos/fileBridge.ts
       - packages/ui/src/hooks/useOhosCuaPermissionReconcile.ts
-      - packages/services/src/ohos/ohosHdcShim.ts
-    reason: OHOS Computer Use producer（specs/ohos-port/13/15）。闭源 Helper 的鸿蒙等价物收敛为两处：Node 侧单文件实现 ComputerUseRuntime 接缝（14 工具映射、op 编排、键表），ArkTS 侧薄解释器执行 inputEventClient 注入；两侧经 el2 沙箱文件桥通信（token 鉴权、无 shell 面）。权限状态桥（main 读者 + renderer 订阅 hook）沿用 spec 08 全盘文件同款三件套范式，仅平台语义。zcode-cua 占位包其余面保持 fail-closed，桌面其余包不受影响。node-repl-host 的两处为平台接线：身份判定自持（bundle 边界只允许引一个 shared 模块，spec 15）与 broker socket 目录（真实 home 拦截 AF_UNIX bind，走 host 下发的 el2 socket 目录）。desktop/src/main/ohos/ 是 M4 的桥原语与路径单一来源：把原先 4 份各自手写的 watch/轮询/原子写收敛成一处，路径从 windowTheme 迁出，node 侧与 ArkTS 侧的一致性由 ohosBridgePathsContract 测试钉住；平台身份守卫由 ohosPlatformReadGuard 测试钉住。
+    reason: OHOS Computer Use producer（specs/ohos-port/implemented/13/15）。ArkTS 执行端已从 entry 拆成独立 HAR（packages/desktop/ohos/cua/，含模块配置与指针资源），entry 只保留 CuaHelperAbility 与指针页面壳；门禁为辅助操作 + 截屏两个权限。闭源 Helper 的鸿蒙等价物收敛为两处：Node 侧单文件实现 ComputerUseRuntime 接缝（14 工具映射、op 编排、键表），ArkTS 侧薄解释器执行 inputEventClient 注入；两侧经 el2 沙箱文件桥通信（token 鉴权、无 shell 面）。权限状态桥（main 读者 + renderer 订阅 hook）沿用 spec 08 全盘文件同款三件套范式，仅平台语义。zcode-cua 占位包其余面保持 fail-closed，桌面其余包不受影响。node-repl-host 的两处为平台接线：身份判定自持（bundle 边界只允许引一个 shared 模块，spec 15）与 broker socket 目录（真实 home 拦截 AF_UNIX bind，走 host 下发的 el2 socket 目录）。desktop/src/main/ohos/ 是 M4 的桥原语与路径单一来源：把原先 4 份各自手写的 watch/轮询/原子写收敛成一处，路径从 windowTheme 迁出，node 侧与 ArkTS 侧的一致性由 ohosBridgePathsContract 测试钉住；平台身份守卫由 ohosPlatformReadGuard 测试钉住。
   - id: session-features-attribution-header-edit
     rule: unmanaged-new-file
     paths: [apps/zcode-cli/packages/adapters/src/model/runner-attribution.ts]

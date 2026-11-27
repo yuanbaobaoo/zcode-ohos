@@ -6,7 +6,7 @@
 // 系统层（弹窗/锁屏/多窗口）用 hdc 的 uitest（或可选外部工具 devecocli ui），
 // 与本脚本互补——CDP 只能看到 web 内容，系统弹窗只能 uitest 点。
 //
-// 用法：ohos-device-cdp.mjs <子命令>（真机 UI 自动化，specs/ohos-port/01）：
+// 用法：ohos-device-cdp.mjs <子命令>（真机 UI 自动化，specs/ohos-port/implemented/01）：
 //   elements 枚举可点元素 | eval '<js>' 求值 | click <x> <y> / clicksel <sel> 点击
 //   type '<text>' 键入 | key <key> 单键 | shot [path] 截图 | info 页面摘要
 

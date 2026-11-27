@@ -1,7 +1,7 @@
 {
   "name": "cua",
   "version": "1.0.0",
-  "description": "ZCode OHOS Computer Use 执行端：文件桥、输入注入、截图、指针与虚拟屏会话",
+  "description": "ZCode OHOS Computer Use 执行端：文件桥、输入注入、截图与指针",
   "main": "Index.ets",
   "author": "",
   "license": "Apache-2.0",

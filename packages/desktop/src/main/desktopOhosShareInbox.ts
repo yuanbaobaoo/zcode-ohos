@@ -1,7 +1,7 @@
 /*
  * OHOS 碰一碰投送收件（main 进程）：监听沙箱收件目录（ArkTS 侧落盘），搬运到数据根
  * 后经 PlatformChannels.ExternalFilesReceived 转发聚焦窗口。沙箱收件的唯一所有者，
- * 幂等键 batchId；规则见 specs/ohos-port/05-碰一碰投送接收.md。
+ * 幂等键 batchId；规则见 specs/ohos-port/implemented/05-碰一碰投送接收.md。
  */
 
 import {

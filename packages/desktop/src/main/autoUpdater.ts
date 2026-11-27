@@ -74,7 +74,7 @@ let autoUpdaterSettingService: SettingServiceLike | undefined;
 // 都会对占位 feed 发真实请求。这里记住“本 flavor 已禁用”，让手动检查在模块内部 fail-closed。
 let autoUpdaterDisabledForProductFlavor = false;
 
-// ── 鸿蒙分支状态（specs/ohos-port/04-版本与更新.md）：GitHub 查询 + 浏览器引导下载 ──
+// ── 鸿蒙分支状态（specs/ohos-port/implemented/04-版本与更新.md）：GitHub 查询 + 浏览器引导下载 ──
 const OHOS_UPDATE_DEV_VERSION_ENV = "ZCODE_OHOS_UPDATE_DEV_VERSION";
 let ohosCurrentVersion: string | null = null;
 let ohosAvailableRelease: OhosGithubReleaseInfo | null = null;

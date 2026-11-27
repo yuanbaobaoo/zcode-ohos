@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/15-平台适配治理与不变量 · 浏览器控制桥的 socket 目录
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量 · 浏览器控制桥的 socket 目录
 // 背景：OHOS 真实 home 拦截 AF_UNIX 路径型 bind（spec 03 平台事实），socket 必须落 host
 // 下发的 ZCODE_OHOS_SOCKET_DIR（el2 tmp）。曾经固定用 tmpdir()：bind 失败但内核仍拿到
 // 不存在的 socketPath，浏览器控制只能报“连接套接字不存在”（真机实证）。

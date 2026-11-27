@@ -2912,7 +2912,7 @@ app.whenReady().then(async () => {
     logger.info("[force-update] 本地 dev 构建（未打包）跳过远端强制升级检查");
   } else if (skipForceUpdateForOhosRuntime) {
     logger.info(
-      "[force-update] OHOS 运行时跳过远端强制升级检查（版本线独立，见 specs/ohos-port/04）",
+      "[force-update] OHOS 运行时跳过远端强制升级检查（版本线独立，见 specs/ohos-port/implemented/04）",
     );
   }
   if (forceUpdateGuardResult.blocked) {

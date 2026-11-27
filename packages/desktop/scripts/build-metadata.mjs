@@ -99,7 +99,7 @@ export function collectBuildMetadata(overrides = {}) {
       "electron-builder",
       desktopPackageJson.devDependencies?.["electron-builder"],
     ),
-    // 鸿蒙更新检查的客户端版本基准（specs/ohos-port/04-版本与更新.md）。桌面平台不消费该字段；
+    // 鸿蒙更新检查的客户端版本基准（specs/ohos-port/implemented/04-版本与更新.md）。桌面平台不消费该字段；
     // 历史上这里读 git tag，导致不在 tag 上构建的正式包拿到 null。
     ohosReleaseVersion: overrides.ohosReleaseVersion?.trim() || null,
   };

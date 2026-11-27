@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// spec：specs/ohos-port/13-本机电脑控制产品化.md —— 设置页「辅助操作」门控。
+// spec：specs/ohos-port/implemented/13-本机电脑控制.md —— 设置页「辅助操作」门控。
 // 产品裁定：未授权时滑块真 disabled（不响应点击），其上透明遮罩承接点击（弹授权引导）
 // 与 hover 提示；fail-closed——状态未回流同样锁。onTogglePlugin 内的 ref 门控是写入点
 // 兜底（合成事件/滞后闭包/其它调用路径）。
@@ -221,12 +221,7 @@ describe("OHOS 辅助操作门控（ComputerUseSection）", () => {
     h.status = {
       supported: true,
       granted: false,
-      permissions: {
-        controlDevice: true,
-        screenCapture: false,
-        virtualScreen: true,
-        floatView: true,
-      },
+      permissions: { controlDevice: true, screenCapture: false },
     };
     h.statusReady = true;
     await renderSection();

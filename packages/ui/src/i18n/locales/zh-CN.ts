@@ -8501,15 +8501,13 @@ const zhCN: Record<string, string> = {
   "settings.computerUse.toggleDescription": "开启后将启用电脑控制及其 MCP 与技能。",
   "settings.computerUse.ohosPermission.controlDevice": "辅助操作",
   "settings.computerUse.ohosPermission.screenCapture": "截屏",
-  "settings.computerUse.ohosPermission.virtualScreen": "虚拟屏幕",
-  "settings.computerUse.ohosPermission.floatView": "悬浮窗",
   "settings.computerUse.permissionRevokedToast":
-    "电脑控制已关闭：系统权限（辅助操作/截屏/虚拟屏幕/悬浮窗）不完整，请重新授权后再开启。",
+    "电脑控制已关闭：系统权限（辅助操作/截屏）不完整，请重新授权后再开启。",
   "settings.computerUse.ohosPermission.hint":
-    "需先在系统设置（应用 → ZCode）开启「辅助操作」「截屏」「虚拟屏幕」「悬浮窗」四个权限。",
+    "需先在系统设置（应用 → ZCode）开启「辅助操作」「截屏」两个权限。",
   "settings.computerUse.ohosPermission.dialogTitle": "开启电脑控制所需权限",
   "settings.computerUse.ohosPermission.dialogDescription":
-    "电脑控制需要「辅助操作」「截屏」「虚拟屏幕」「悬浮窗」四个系统权限，全部授权后才能开启。点击「去开启」跳转系统设置：应用 → ZCode。四个权限都开启后，此开关会自动解锁。",
+    "电脑控制需要「辅助操作」「截屏」两个系统权限，全部授权后才能开启。点击「去开启」跳转系统设置：应用 → ZCode。两个权限都开启后，此开关会自动解锁。",
   "settings.computerUse.ohosPermission.dialogAction": "去开启",
   "settings.computerUse.composerEntry.label": "在输入框显示电脑操作按钮",
   "settings.computerUse.composerEntry.description": "关闭后输入框不再显示电脑操作按钮。",

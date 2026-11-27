@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// spec：specs/ohos-port/13-本机电脑控制产品化.md（缺陷修复五）——共享设置快照的乐观预写。
+// spec：specs/ohos-port/implemented/13-本机电脑控制.md（缺陷修复五）——共享设置快照的乐观预写。
 // 输入框按钮显隐读共享快照，默认要等 update+get 两段 RPC 往返（宿主繁忙时秒级延迟）；
 // 预写让共享快照即时变化，成功路径由 get 真值覆盖，失败路径由调用方 refresh 回滚。
 import { act, createElement } from "react";

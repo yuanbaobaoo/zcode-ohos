@@ -31,7 +31,7 @@ const ALLOWED_MAIN_FILES = new Map<string, string>([
   // OHOS 终端中继：main 域托管系统 /usr/bin/zsh（isOhosRuntime 门控 + ohos-pty/spawn
   // 消息驱动；host/native child 域看不到系统 shell，spec 02）。
   ["desktopTerminalPtyRelay.ts", "旧 OHOS 终端中继（已由 broker 替代，待删除）"],
-  // OHOS 终端 broker（spec 25）：Main 只启动 CLT Node 普通子进程，zsh 由 broker 持有；
+  // OHOS 终端 broker（spec 02 §9）：Main 只启动 CLT Node 普通子进程，zsh 由 broker 持有；
   // 不再在 Main 域 spawn zsh。
   ["desktopOhosTerminalBroker.ts", "OHOS 终端 broker：Main spawn CLT Node，zsh 归 broker"],
   // 上游 v3.17.1 原生打开方式探测：spawn 仅在 darwin/win32/linux 分支内调用；

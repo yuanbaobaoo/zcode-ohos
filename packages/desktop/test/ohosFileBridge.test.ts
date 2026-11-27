@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/15-单控制通道与平台适配治理.md（M4）
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（M4）
 // 桥原语的最小契约：原子写、坏文件 fail-closed、请求文件文本写。
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

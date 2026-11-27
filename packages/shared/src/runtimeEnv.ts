@@ -16,7 +16,7 @@ export const ZCODE_OHOS_FULL_DISK_ACCESS_ENV_KEY = "ZCODE_OHOS_FULL_DISK_ACCESS"
 type EnvRecord = Record<string, string | undefined>;
 
 // 鸿蒙 process.platform 在 132 基线报 "openharmony"，v40 报 "ohos"；平台分支统一走本入口。
-// 必须保持纯函数（preload 禁用 node:fs），详见 specs/ohos-port/02。
+// 必须保持纯函数（preload 禁用 node:fs），详见 specs/ohos-port/implemented/02。
 //
 // spec 15：进程身份不能只靠宿主二进制推断。MCP 子进程为绕开 bundle noexec 改由用户环境
 // node 启动后，process.platform 报 "linux"（node_repl 内的 OHOS 分支因此全部失效），

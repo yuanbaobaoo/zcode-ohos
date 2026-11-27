@@ -2,7 +2,7 @@
 //
 // 为什么单独成文件：dev-ohos.mjs 是设备热推脚本，bundle-ohos.mjs 是正式打包脚本；
 // 两者都必须知道「正式身份」与「开发身份」的边界，而身份规则（点号后缀、product+
-// target 成对、签名与包名强绑定）只在 specs/ohos-port/19 定义一次。放这里避免两个
+// target 成对、签名与包名强绑定）只在 specs/ohos-port/implemented/19 定义一次。放这里避免两个
 // 脚本各抄一份字面量。
 //
 // 关键事实（真机 + devecocli 源码核实）：
@@ -563,7 +563,7 @@ export function ensureDevSigning({ ohosRoot, hdcPath, serials, force = false, ve
     });
     if (result.error) {
       throw new Error(
-        `无法执行 devecocli（${result.error.message}）：安装 @deveco/deveco-cli 后重试，或按 specs/ohos-port/01 准备签名材料`,
+        `无法执行 devecocli（${result.error.message}）：安装 @deveco/deveco-cli 后重试，或按 specs/ohos-port/implemented/01 准备签名材料`,
       );
     }
     if (result.status !== 0) {

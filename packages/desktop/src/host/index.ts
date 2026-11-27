@@ -1,4 +1,4 @@
-// OHOS：io_uring 被 seccomp 拒（syscall 425 → SIGSYS）。根治在构建期补丁（specs/ohos-port/03）；
+// OHOS：io_uring 被 seccomp 拒（syscall 425 → SIGSYS）。根治在构建期补丁（specs/ohos-port/implemented/03）；
 // 本进程不继承 main env，此保险带仅在 env 恰好可达时生效。
 if (isOhosRuntime()) {
   if (process.env.UV_USE_IO_URING === undefined) process.env.UV_USE_IO_URING = "0";

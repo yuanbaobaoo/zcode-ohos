@@ -1,7 +1,7 @@
 # HarmonyOS HAP 自动构建与发版
 #
 # 两条触发路径：workflow_dispatch（手动，产物进 Artifact 验证流程）；push tag v*（构建 + 未签名 HAP 发该 tag Release）。
-# 工具链与依赖细节（CLT 分卷/sha256、libelectron 自动获取、空签名行为）见 specs/ohos-port/01。
+# 工具链与依赖细节（CLT 分卷/sha256、libelectron 自动获取、空签名行为）见 specs/ohos-port/implemented/01。
 
 name: OHOS HAP
 
@@ -28,7 +28,7 @@ jobs:
         run: |
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc \
             /usr/local/.ghcup /opt/hostedtoolcache/CodeQL || true
-          # libgl1/libx11-6：HMS 工具链运行时依赖（缺失 CompileResource 失败，见 specs/ohos-port/01）。
+          # libgl1/libx11-6：HMS 工具链运行时依赖（缺失 CompileResource 失败，见 specs/ohos-port/implemented/01）。
           sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libx11-6
           df -h /
 

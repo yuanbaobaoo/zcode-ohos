@@ -1,7 +1,7 @@
 // build-profile.json5 模板 —— 供新环境初始化使用。
 //
 // 复制为 packages/desktop/ohos/build-profile.json5（机器相关，不入库）并填入签名材料；
-// 获取方式（AGC 手动 / devecocli 一键）与无签名行为见 specs/ohos-port/01「签名材料获取」。
+// 获取方式（AGC 手动 / devecocli 一键）与无签名行为见 specs/ohos-port/implemented/01「签名材料获取」。
 {
   app: {
     products: [
@@ -62,7 +62,7 @@
   modules: [
     {
       // 模块名 zcode 与产品、bundleName 一致，同时是设备端 bundle/zcode、haps/zcode/files
-      // 路径的组成部分（specs/ohos-port/02）；srcPath 与模块名是独立字段。
+      // 路径的组成部分（specs/ohos-port/implemented/02）；srcPath 与模块名是独立字段。
       name: 'zcode',
       srcPath: './entry',
       targets: [

@@ -1,10 +1,17 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { appendSwitch, disableHardwareAcceleration, softwareRendering } = vi.hoisted(() => ({
-  appendSwitch: vi.fn(),
-  disableHardwareAcceleration: vi.fn(),
-  softwareRendering: { value: true },
-}));
+const { appendSwitch, disableHardwareAcceleration, softwareRendering, dataRoot } = vi.hoisted(
+  () => ({
+    appendSwitch: vi.fn(),
+    disableHardwareAcceleration: vi.fn(),
+    softwareRendering: { value: true },
+    // 模拟 getZCodeDataRootDir()：dev 包是 ~/.zcode-dev，正式包 ~/.zcode。
+    dataRoot: { value: "/tmp/zcode-render-compat-root" },
+  }),
+);
 
 vi.mock("electron", () => ({
   app: { commandLine: { appendSwitch }, disableHardwareAcceleration },
@@ -15,11 +22,18 @@ vi.mock("@zcode/services/ohos-device-profile", () => ({
   resolveOhosDeviceProfilePaths: () => ({ profileCandidates: [] }),
   shouldUseOhosSoftwareRendering: () => softwareRendering.value,
 }));
+vi.mock("@zcode/services/node", () => ({
+  getZCodeDataRootDir: () => dataRoot.value,
+}));
 vi.mock("../src/main/desktopEarlyOhosEnvBootstrap.js", () => ({
   OHOS_SANDBOX_FILES: "/tmp/zcode-render-compat-test",
 }));
 
-import { applyEarlyOhosRenderCompatBootstrap } from "../src/main/desktopOhosRenderCompatBootstrap.js";
+import {
+  applyEarlyOhosRenderCompatBootstrap,
+  readOhosRenderCompatModeFromDisk,
+  resolveOhosRenderCompatSettingsFile,
+} from "../src/main/desktopOhosRenderCompatBootstrap.js";
 
 const originalElectronVersion = Object.getOwnPropertyDescriptor(process.versions, "electron");
 
@@ -38,6 +52,7 @@ beforeEach(() => {
   appendSwitch.mockClear();
   disableHardwareAcceleration.mockClear();
   softwareRendering.value = true;
+  dataRoot.value = "/tmp/zcode-render-compat-root";
 });
 
 afterEach(() => {
@@ -81,5 +96,42 @@ describe("applyEarlyOhosRenderCompatBootstrap", () => {
       ["use-gl", "angle"],
       ["use-angle", "swiftshader"],
     ]);
+  });
+});
+
+describe("渲染兼容设置跟随数据根（spec 24）", () => {
+  const tempDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function writeSettings(mode: unknown): string {
+    const dir = mkdtempSync(join(tmpdir(), "zcode-render-compat-"));
+    tempDirs.push(dir);
+    mkdirSync(join(dir, "v2"));
+    writeFileSync(
+      join(dir, "v2", "setting.json"),
+      JSON.stringify({ desktopOhosRenderCompat: mode }),
+    );
+    return join(dir, "v2", "setting.json");
+  }
+
+  it("默认路径由 getZCodeDataRootDir 派生（dev 包读 ~/.zcode-dev）", () => {
+    dataRoot.value = "/storage/Users/currentUser/.zcode-dev";
+    expect(resolveOhosRenderCompatSettingsFile()).toBe(
+      "/storage/Users/currentUser/.zcode-dev/v2/setting.json",
+    );
+  });
+
+  it("从数据根设置文件读出三态", () => {
+    for (const mode of ["software", "hardware"] as const) {
+      expect(readOhosRenderCompatModeFromDisk(writeSettings(mode))).toBe(mode);
+    }
+  });
+
+  it("未知取值与缺失文件回落 auto", () => {
+    expect(readOhosRenderCompatModeFromDisk(writeSettings("nonsense"))).toBe("auto");
+    expect(readOhosRenderCompatModeFromDisk("/nonexistent/zcode/v2/setting.json")).toBe("auto");
   });
 });

@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/15-单控制通道与平台适配治理.md —— CUA broker 的 socket 目录
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md —— CUA broker 的 socket 目录
 // 背景：OHOS 真实 home 拦截 AF_UNIX 路径型 bind（spec 03 平台事实），socket 必须落 host
 // 下发的 ZCODE_OHOS_SOCKET_DIR（el2 tmp）。曾经固定用 tmpdir()：bind 失败但 js cell 仍拿到
 // 一个不存在的 socketPath，SDK 只能报 "runtime bridge unavailable"（真机实证）。

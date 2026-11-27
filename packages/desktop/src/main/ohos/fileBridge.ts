@@ -1,5 +1,5 @@
 /*
- * OHOS 沙箱文件桥原语（specs/ohos-port/15 M4）。
+ * OHOS 沙箱文件桥原语（specs/ohos-port/implemented/15 M4）。
  *
  * 背景：窗口主题、全盘访问、辅助操作权限、Computer Use 截图四条链路各自手写了
  * `watch + 轮询 + 单飞行 + 清理`，超时/去重语义互不相同，新增第 5 条只能再复制一份。

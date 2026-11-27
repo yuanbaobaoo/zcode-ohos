@@ -1,6 +1,6 @@
 // OHOS agent 命令无缝化：内核按 shebang 执行脚本时，缺失的解释器路径（/usr/bin/env 等）
 // 在内核阶段就 ENOENT。本 shim 由 LD_PRELOAD 注入，在 exec 出口把这类脚本改写为
-// /bin/env <命令> <脚本>，交给 PATH 解析（brew/npm 命令因此可见）。机制见 specs/ohos-port/03。
+// /bin/env <命令> <脚本>，交给 PATH 解析（brew/npm 命令因此可见）。机制见 specs/ohos-port/implemented/03。
 #define _GNU_SOURCE
 #include <dlfcn.h>
 #include <fcntl.h>

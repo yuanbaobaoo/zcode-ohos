@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// spec：specs/ohos-port/15-单控制通道与平台适配治理.md（聚合门禁）
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（聚合门禁）
 // 权限丢失后的状态回收：启动/运行中权限撤销时，若电脑控制仍启用 → 自动关闭并提示；
 // 权限恢复不自动开启；toggling 中不抢用户操作。
 import { act, createElement } from "react";
@@ -66,9 +66,7 @@ vi.mock("@/store/pluginManagementStore.js", () => {
 });
 
 const { usePluginManagementStore } = await import("@/store/pluginManagementStore.js");
-const { useOhosCuaPermissionReconcile } = await import(
-  "@/hooks/useOhosCuaPermissionReconcile.js"
-);
+const { useOhosCuaPermissionReconcile } = await import("@/hooks/useOhosCuaPermissionReconcile.js");
 
 function Harness(): null {
   useOhosCuaPermissionReconcile({ workspacePath: "/workspace", workspaceIdentity: undefined });
@@ -111,21 +109,14 @@ afterEach(() => {
 });
 
 describe("useOhosCuaPermissionReconcile", () => {
-  it("权限三缺一且插件仍启用 → 自动关闭并提示", async () => {
+  it("两权限缺一且插件仍启用 → 自动关闭并提示", async () => {
     h.status = {
       supported: true,
       granted: false,
-      permissions: {
-        controlDevice: true,
-        screenCapture: true,
-        virtualScreen: true,
-        floatView: false,
-      },
+      permissions: { controlDevice: true, screenCapture: false },
     };
     await render();
-    expect(h.setEnabledCalls).toEqual([
-      { pluginId: ZCODE_CUA_OFFICIAL_PLUGIN_ID, enabled: false },
-    ]);
+    expect(h.setEnabledCalls).toEqual([{ pluginId: ZCODE_CUA_OFFICIAL_PLUGIN_ID, enabled: false }]);
     expect(h.toastCalls).toEqual(["settings.computerUse.permissionRevokedToast"]);
   });
 
@@ -133,12 +124,7 @@ describe("useOhosCuaPermissionReconcile", () => {
     h.status = {
       supported: true,
       granted: true,
-      permissions: {
-        controlDevice: true,
-        screenCapture: true,
-        virtualScreen: true,
-        floatView: true,
-      },
+      permissions: { controlDevice: true, screenCapture: true },
     };
     await render();
     expect(h.setEnabledCalls).toEqual([]);
@@ -152,12 +138,7 @@ describe("useOhosCuaPermissionReconcile", () => {
     h.status = {
       supported: true,
       granted: false,
-      permissions: {
-        controlDevice: false,
-        screenCapture: false,
-        virtualScreen: false,
-        floatView: false,
-      },
+      permissions: { controlDevice: false, screenCapture: false },
     };
     await render();
     expect(h.setEnabledCalls).toEqual([]);

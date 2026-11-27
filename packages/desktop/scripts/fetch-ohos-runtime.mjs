@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 从 GitHub Release tools 提取华为官方 Electron v40 运行时（.so/pak 不入库）。
-// ZCODE_OHOS_ELECTRON_URL 可换源；目录布局与源码兜底见 specs/ohos-port/01。
+// ZCODE_OHOS_ELECTRON_URL 可换源；目录布局与源码兜底见 specs/ohos-port/implemented/01。
 
 import {
   chmodSync,
@@ -271,7 +271,7 @@ export async function ensureOhosRuntime() {
         copyFileSync(file.path, tempTarget);
         renameSync(tempTarget, target);
         // 启动器须带执行位（utilityProcess 经它 re-exec）；resfile 副本不执行。
-        // Windows 无 POSIX 权限位，执行位由 HAP 打包阶段决定（见 specs/ohos-port/01 Windows 节）。
+        // Windows 无 POSIX 权限位，执行位由 HAP 打包阶段决定（见 specs/ohos-port/implemented/01 Windows 节）。
         if (file.name === "electron" && !file.resfile && process.platform !== "win32") {
           chmodSync(target, 0o755);
         }

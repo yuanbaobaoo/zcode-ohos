@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/13-本机电脑控制产品化.md —— 桥文件解析容错（fail-closed 同 spec 08）
+// spec：specs/ohos-port/implemented/13-本机电脑控制.md —— 桥文件解析容错（fail-closed 同 spec 08）
 import { describe, expect, it } from "vitest";
 import {
   parseOhosComputerControlPermission,
@@ -27,33 +27,26 @@ describe("parseOhosComputerControlPermission", () => {
   });
 });
 
-// 聚合门禁（spec 13/15/25）：granted 恒等于四权限全部授予，旧版只有 permission 字段时退化兼容。
+// 聚合门禁（spec 13/15）：granted 恒等于两权限全部授予，旧版只有 permission 字段时退化兼容。
 describe("parseOhosComputerControlStatus", () => {
-  it("四权限全部授予才 granted", () => {
-    const all = parseOhosComputerControlStatus(
-      '{"permission":"granted","permissions":{"controlDevice":true,"screenCapture":true,"virtualScreen":true,"floatView":true}}',
-    );
-    expect(all).toEqual({
+  it("ArkTS 实际写出的两字段 permissions 判为 granted（回归：曾按四项判死）", () => {
+    expect(
+      parseOhosComputerControlStatus(
+        '{"apiAvailable":true,"permission":"granted","permissions":{"controlDevice":true,"screenCapture":true},"bridgeAlive":true,"updatedAt":1}',
+      ),
+    ).toEqual({
       supported: true,
       granted: true,
-      permissions: {
-        controlDevice: true,
-        screenCapture: true,
-        virtualScreen: true,
-        floatView: true,
-      },
+      permissions: { controlDevice: true, screenCapture: true },
     });
+  });
 
+  it("两权限缺一不 granted", () => {
     const partial = parseOhosComputerControlStatus(
-      '{"permission":"needs-grant","permissions":{"controlDevice":true,"screenCapture":true,"virtualScreen":true,"floatView":false}}',
+      '{"permission":"needs-grant","permissions":{"controlDevice":true,"screenCapture":false}}',
     );
     expect(partial?.granted).toBe(false);
-    expect(partial?.permissions).toEqual({
-      controlDevice: true,
-      screenCapture: true,
-      virtualScreen: true,
-      floatView: false,
-    });
+    expect(partial?.permissions).toEqual({ controlDevice: true, screenCapture: false });
   });
 
   it("旧版只有 permission 字段时按该字段兼容", () => {

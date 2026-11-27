@@ -193,7 +193,7 @@ const hdcDirectEntry = resolve(
 if (hdcDirectEnabled && !existsSync(hdcDirectEntry)) {
   fail(
     `随包 hdc-direct 缺失（${hdcDirectEntry}）。` +
-      "规格见 specs/ohos-port/11-设备通道.md；" +
+      "规格见 specs/ohos-port/implemented/11-设备通道.md；" +
       "请用完整 agent bundle 打包（不要 --skip-agent），或检查 prepare-agent-node-bundle 的 staging 步骤。",
   );
 }

@@ -1,6 +1,6 @@
 // OHOS Computer Use producer（spec 13）：闭源 Helper 的鸿蒙等价物。
 // 语义全部收在本文件——14 工具映射、op 编排、键表；ArkTS 侧（entry/computerControl）
-// 只按白名单解释 op 列表。桥协议与时序见 specs/ohos-port/13 D2。
+// 只按白名单解释 op 列表。桥协议与时序见 specs/ohos-port/implemented/13 D2。
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -180,7 +180,7 @@ async function callBridge(bridgeDir, type, args = {}, options = {}) {
 
 // 截图（spec 15 M3+）：唯一路径是 ArkTS 的公开截屏 API（@ohos.screenshot.capture）。
 // 历史上的 native desktopCapturer / hdcd 回退已删除 —— 本厂商端口 AVScreenCapture 被系统拒绝，
-// hdcd 又要求开发者模式，两者都不是产品路径（真机实证，见 specs/ohos-port/13）。
+// hdcd 又要求开发者模式，两者都不是产品路径（真机实证，见 specs/ohos-port/implemented/13）。
 // 失败时如实报 unavailable，由设置页引导用户授权。
 async function captureScreenshot(bridgeDir, timeoutMs, displayId = 0) {
   try {
@@ -620,7 +620,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       let app = pseudoApp();
       let launched;
       if (appRef && appRef.bundle_id !== "ohos.desktop") {
-        // 真屏模式（spec 26）：直接在 display 0 拉起；虚拟屏已下线。
+        // 真屏模式（spec 13）：直接在 display 0 拉起；虚拟屏已下线。
         launched = await launchApp(bridgeDir, timeoutMs, appRef);
         app = {
           name: appRef.name ?? appRef.bundle_id,

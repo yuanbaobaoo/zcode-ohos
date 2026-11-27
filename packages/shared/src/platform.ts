@@ -817,21 +817,15 @@ export interface OhosFullDiskAccessStatus {
 }
 
 /**
- * OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（spec 13）。电脑控制输入注入的前置权限，
- * 未授权时设置页总开关门控（呈禁用、点击引导授权）。
- * supported=false 表示当前平台没有这个概念（非 Desktop-OHOS），UI 不做门控。
- */
-/**
- * 「电脑控制」聚合门禁的四个系统权限（spec 13/15/25）：
- * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）、
- * 虚拟屏幕（ACCESS_VIRTUAL_SCREEN）、悬浮窗（FLOAT_VIEW）。
+ * 「电脑控制」聚合门禁的两个系统权限（spec 13/15）：
+ * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）。
  * 录屏走截屏 API 的连续帧，不再需要 CUSTOM_SCREEN_RECORDING（2026-11-05）。
+ * 虚拟屏与悬浮窗（ACCESS_VIRTUAL_SCREEN / FLOAT_VIEW）已随虚拟屏方案删除，
+ * 不再参与门禁；Agent 指针的 SYSTEM_FLOAT_WINDOW 缺了也能控制，只影响指针可见性。
  */
 export interface OhosComputerControlPermissions {
   controlDevice: boolean;
   screenCapture: boolean;
-  virtualScreen: boolean;
-  floatView: boolean;
 }
 
 export interface OhosComputerControlStatus {

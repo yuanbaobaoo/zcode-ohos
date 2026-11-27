@@ -462,41 +462,8 @@ describe("ohos 工具面适配（P0/P1）", () => {
     expect(payload.bridge_alive).toBe(true);
   });
 
-  it("虚拟屏拉起成功后 app/window display_id 指向虚拟屏，输入带 displayId", async () => {
+  it("真屏模式：不请求虚拟屏，输入落 display 0", async () => {
     const { runtime, commands } = createRuntime(join(setupBridgeDir(), ""), (command) => {
-      if (command.type === "virtual_screen_start") {
-        return {
-          displayId: 77,
-          width: 1280,
-          height: 800,
-          pip: true,
-          target: "com.huawei.hmos.browser",
-        };
-      }
-      if (command.type === "window_layout") return { ownWindowRect: null, windows: [] };
-      return {};
-    });
-    const state = await execute(runtime, "get_app_state", {
-      app_ref: { bundle_id: "com.huawei.hmos.browser" },
-    });
-    const payload = JSON.parse((state.content as Array<{ text: string }>)[0].text);
-    expect(payload.app.display_id).toBe(77);
-    expect(payload.window.display_id).toBe(77);
-    expect(payload.display.display_id).toBe(77);
-    expect(payload.virtual_screen).toMatchObject({ display_id: 77, pip: true });
-    // 虚拟屏路径不再单独发 launch：startAbility 已带 displayId。
-    expect(commands.some((command) => command.type === "launch")).toBe(false);
-
-    await execute(runtime, "left_click", { target: { type: "coordinate", x: 10, y: 20 } });
-    const exec = commands.filter((command) => command.type === "exec").at(-1);
-    expect(exec?.args.displayId).toBe(77);
-  });
-
-  it("虚拟屏拉起失败回退真实屏拉起并如实报错", async () => {
-    const { runtime, commands } = createRuntime(join(setupBridgeDir(), ""), (command) => {
-      if (command.type === "virtual_screen_start") {
-        throw new Error("ACL missing ACCESS_VIRTUAL_SCREEN");
-      }
       if (command.type === "window_layout") return { ownWindowRect: null, windows: [] };
       return { launched: true };
     });
@@ -504,26 +471,13 @@ describe("ohos 工具面适配（P0/P1）", () => {
       app_ref: { bundle_id: "com.huawei.hmos.browser" },
     });
     const payload = JSON.parse((state.content as Array<{ text: string }>)[0].text);
-    expect(payload.app.display_id).toBe(0);
-    expect(String(payload.virtual_screen_error)).toContain("ACCESS_VIRTUAL_SCREEN");
-    expect(commands.some((command) => command.type === "launch")).toBe(true);
-  });
+    expect(payload.display.display_id).toBe(0);
+    expect(commands.some((command) => command.type === "virtual_screen_start")).toBe(false);
 
-  it("stop_computer_control 先销毁虚拟屏再复位输入", async () => {
-    const { runtime, commands } = createRuntime(join(setupBridgeDir(), ""), (command) => {
-      if (command.type === "virtual_screen_start") {
-        return { displayId: 88, width: 1280, height: 800, pip: false };
-      }
-      if (command.type === "window_layout") return { ownWindowRect: null, windows: [] };
-      return {};
-    });
-    await execute(runtime, "get_app_state", {
-      app_ref: { bundle_id: "com.huawei.hmos.settings" },
-    });
-    await execute(runtime, "stop_computer_control", {});
-    const types = commands.map((command) => command.type);
-    expect(types).toContain("virtual_screen_stop");
-    expect(types.lastIndexOf("virtual_screen_stop")).toBeLessThan(types.lastIndexOf("exec"));
+    // 输入不带 displayId（ArkTS 默认真实屏 0）；也不应再出现任何虚拟屏命令。
+    await execute(runtime, "left_click", { target: { type: "coordinate", x: 10, y: 20 } });
+    const exec = commands.filter((command) => command.type === "exec").at(-1);
+    expect(exec?.args.displayId).toBeUndefined();
   });
 });
 

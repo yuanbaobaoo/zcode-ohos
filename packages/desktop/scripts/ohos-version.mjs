@@ -1,5 +1,5 @@
 // OHOS 版本号：唯一来源是仓库根 package.json —— version（zcode core，随上游同步）+
-// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/04）。
+// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/implemented/04）。
 // 脚本无法 import TS，编码规则镜像 shared/ohosReleaseVersion.ts。
 
 import { readFileSync, writeFileSync } from "node:fs";

@@ -102,7 +102,7 @@ export async function openPathInFileManager(
   }
 
   // OHOS：openPath（目录） 无处理器且失败恒静默；showItemInFolder 走 filemanager://
-  // appLink 可定位目录（真机验证）。API 语义速查见 specs/ohos-port/02。
+  // appLink 可定位目录（真机验证）。API 语义速查见 specs/ohos-port/implemented/02。
   if (isOhosRuntime()) {
     shell.showItemInFolder(target);
     return { success: true };

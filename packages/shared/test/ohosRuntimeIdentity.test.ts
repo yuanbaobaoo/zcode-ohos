@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/15-单控制通道与平台适配治理.md —— 平台身份显式信号
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md —— 平台身份显式信号
 // 背景：MCP 子进程为绕开 bundle noexec 改由用户环境 node 启动后 process.platform 报
 // "linux"，node_repl 内的 OHOS 分支（CUA runtime）因此全部失效。身份改由 host 注入的
 // ZCODE_OHOS_RUNTIME 跨解释器继承；信号只做加法，缺省时行为与旧版逐字一致。

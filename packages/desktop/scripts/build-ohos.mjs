@@ -124,7 +124,7 @@ function copyPruned(source, target, { pruneMaps = false } = {}) {
   });
 }
 
-// Node 20.18.1 无 node:sqlite；把 ESM 静态 import 重写到惰性 shim，机制见 spec 09 §4.1.1。
+// Node 20.18.1 无 node:sqlite；把 ESM 静态 import 重写到惰性 shim，机制见 spec 02 §14。
 // shim 自身及 createRequire 加载器不能被改写，否则兼容层不可加载。
 function patchOhosNodeSqliteStaticImports(outRoot) {
   const files = collectJsFiles(outRoot);
@@ -377,7 +377,7 @@ function stageRuntimeResources() {
   log("resources", "app icon staged");
 
   // OHOS 首选 sqlite 后端：双份复制（resfile app 根 + HAP libs，host 进程 require 有
-  // loader 重定向必须后者）。产物缺失先自动编译，仍缺即硬失败（issue #1，详见 specs/ohos-port/02）。
+  // loader 重定向必须后者）。产物缺失先自动编译，仍缺即硬失败（issue #1，详见 specs/ohos-port/implemented/02）。
   const zcodeSqliteNativeDir = join(desktopRoot, "native", "ohos-zcode-sqlite");
   const zcodeSqlite = join(zcodeSqliteNativeDir, "zcode_sqlite.node");
   if (!existsSync(zcodeSqlite)) {
@@ -516,13 +516,13 @@ async function main() {
     );
     await runDesktopProductionBuild({ cwd: desktopRoot });
 
-    // 构建完成后把 out/ 的静态 node:sqlite import 重写到惰性 shim（spec 09 §4.1.1）。
+    // 构建完成后把 out/ 的静态 node:sqlite import 重写到惰性 shim（spec 02 §14）。
   }
 
   if (!skipAgent) {
     log("agent", "building desktop agent bundle (zcode.cjs)");
     run("node scripts/build-desktop-agent-cli.mjs", repoRoot);
-    // 为 zcode.cjs 生成 Node 20 兼容 preload，随 agent bundle 挂到 execArgv（spec 09 §4.1.1）。
+    // 为 zcode.cjs 生成 Node 20 兼容 preload，随 agent bundle 挂到 execArgv（spec 02 §14）。
     const agentDistDir = join(repoRoot, "apps/zcode-cli/packages/cli/dist");
     // pnpm 布局下 esbuild 只提升到仓库根 .bin（desktop 经 tsup 传递依赖，无本地入口）。
     // Windows 上 .bin/esbuild 是无扩展名的 shebang 脚本、cmd 无法执行，统一用 node 直接跑

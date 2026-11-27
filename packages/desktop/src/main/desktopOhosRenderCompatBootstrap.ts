@@ -1,23 +1,35 @@
 /*
- * OHOS 兼容渲染引导：模拟器 GPU 直通撑不住 Chromium EGL（黑屏，specs/ohos-port/06），
+ * OHOS 兼容渲染引导：模拟器 GPU 直通撑不住 Chromium EGL（黑屏，specs/ohos-port/implemented/06），
  * 检测到模拟器时切 ANGLE + SwiftShader。须在 app ready 前执行（index.ts 顶部求值）；
  * 判据缺失一律按真机处理，绝不误降级真机。
  */
 
 import { app } from "electron";
 import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { isOhosRuntime } from "@zcode/shared";
+import { getZCodeDataRootDir } from "@zcode/services/node";
 import {
   shouldUseOhosSoftwareRendering,
   type OhosRenderCompatMode,
 } from "@zcode/services/ohos-device-profile";
 import { readOhosDeviceProfileFromSandbox } from "./desktopOhosDeviceProfile.js";
 
-function readOhosRenderCompatModeFromDisk(): OhosRenderCompatMode {
-  // 须在 desktopEarlyOhosEnvBootstrap 修好 HOME 之后读（index.ts import 顺序保证）。
-  const settingsFile = join(homedir(), ".zcode", "v2", "setting.json");
+/**
+ * 渲染兼容设置跟随数据根（spec 24）：dev 包写 `~/.zcode-dev/v2/setting.json`，
+ * 若固定读 `{HOME}/.zcode` 会静默忽略 dev 包的三态设置。须在
+ * desktopEarlyOhosEnvBootstrap / desktopEarlyDataBaseDirBootstrap 之后调用
+ * （index.ts import 顺序保证），此时数据根已经确定。
+ */
+export function resolveOhosRenderCompatSettingsFile(
+  dataRoot: string = getZCodeDataRootDir(),
+): string {
+  return join(dataRoot, "v2", "setting.json");
+}
+
+export function readOhosRenderCompatModeFromDisk(
+  settingsFile: string = resolveOhosRenderCompatSettingsFile(),
+): OhosRenderCompatMode {
   try {
     const raw = JSON.parse(readFileSync(settingsFile, "utf-8")) as {
       desktopOhosRenderCompat?: unknown;

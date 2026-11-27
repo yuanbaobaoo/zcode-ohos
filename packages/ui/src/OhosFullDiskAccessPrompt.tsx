@@ -1,5 +1,5 @@
 // OHOS 全盘文件一次性引导（spec 08）：未授权弹一次即持久化，常驻入口在设置页。
-// 独立定位卡片不依赖 ToastHost（上游删除 bottom-right 位置栈，spec 09 §4.3.1）。
+// 独立定位卡片不依赖 ToastHost（上游删除了 bottom-right 位置栈）。
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Info, X } from "lucide-react";

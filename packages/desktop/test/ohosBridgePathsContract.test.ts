@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/15-单控制通道与平台适配治理.md（M4）
+// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（M4）
 // 同一批沙箱路径在 main / node_repl / ArkTS 三处各有一份表达，任何一处漂移都会在真机上
 // 表现成"桥文件写了但没人读"。这里用源码文本把三方钉在一起——ArkTS 不能 import TS，
 // node 侧又刻意不依赖 desktop 包，所以契约只能靠测试守。
@@ -11,7 +11,7 @@ const repoRoot = join(import.meta.dirname, "../../..");
 const NODE_SIDE = join(repoRoot, "packages/zcode-cua/ohos-computer-use.js");
 const ARKTS_SIDE = join(
   repoRoot,
-  "packages/desktop/ohos/entry/src/main/ets/computerControl/ComputerControlService.ets",
+  "packages/desktop/ohos/cua/src/main/ets/computerControl/ComputerControlService.ets",
 );
 
 describe("OHOS 桥路径三方契约", () => {
@@ -34,5 +34,4 @@ describe("OHOS 桥路径三方契约", () => {
     // 桥文件一律以 filesDir + 目录名拼出，不能写死绝对路径（视图由系统给）。
     expect(source).toContain("${context.filesDir}/${BRIDGE_DIR_NAME}");
   });
-
 });

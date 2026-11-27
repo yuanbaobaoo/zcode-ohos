@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/02（Electron Notification 落为 OHOS 系统通知，生命周期长于应用）
+// spec：specs/ohos-port/implemented/02（Electron Notification 落为 OHOS 系统通知，生命周期长于应用）
 // 验证退出清理与逐出清理都会对持有的通知调用 close()（映射 notificationManager.cancel）。
 import { beforeEach, describe, expect, it, vi } from "vitest";
 

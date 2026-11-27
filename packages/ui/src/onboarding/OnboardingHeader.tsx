@@ -32,7 +32,7 @@ export function OnboardingHeader({
   t: (key: string) => string;
   onBack: () => void;
   onClose: () => void;
-  /** 鸿蒙设备追加第 4 步「系统权限」（spec：specs/ohos-port/08）。 */
+  /** 鸿蒙设备追加第 4 步「系统权限」（spec：specs/ohos-port/implemented/08）。 */
   showOsStep?: boolean;
 }) {
   const stepKeys = showOsStep

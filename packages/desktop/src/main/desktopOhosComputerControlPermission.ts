@@ -21,7 +21,7 @@ function readPermissionState(raw: unknown): PermissionState {
 
 function readPermissions(
   raw: unknown,
-): { controlDevice: boolean; screenCapture: boolean; virtualScreen: boolean; floatView: boolean } | undefined {
+): { controlDevice: boolean; screenCapture: boolean } | undefined {
   const permissions = (raw as { permissions?: unknown } | undefined)?.permissions;
   if (typeof permissions !== "object" || permissions === null) return undefined;
   const record = permissions as Record<string, unknown>;
@@ -29,8 +29,6 @@ function readPermissions(
   return {
     controlDevice: read("controlDevice"),
     screenCapture: read("screenCapture"),
-    virtualScreen: read("virtualScreen"),
-    floatView: read("floatView"),
   };
 }
 
@@ -41,11 +39,7 @@ function toStatus(raw: unknown): OhosComputerControlStatus {
   if (permissions !== undefined) {
     return {
       supported: true,
-      granted:
-        permissions.controlDevice &&
-        permissions.screenCapture &&
-        permissions.virtualScreen &&
-        permissions.floatView,
+      granted: permissions.controlDevice && permissions.screenCapture,
       permissions,
     };
   }
@@ -110,9 +104,7 @@ export function watchOhosComputerControlPermission(
     equals: (left, right) =>
       left.granted === right.granted &&
       left.permissions?.controlDevice === right.permissions?.controlDevice &&
-      left.permissions?.screenCapture === right.permissions?.screenCapture &&
-      left.permissions?.virtualScreen === right.permissions?.virtualScreen &&
-      left.permissions?.floatView === right.permissions?.floatView,
+      left.permissions?.screenCapture === right.permissions?.screenCapture,
     onChange,
     logger,
   });

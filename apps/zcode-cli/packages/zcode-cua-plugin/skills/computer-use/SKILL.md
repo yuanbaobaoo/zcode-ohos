@@ -25,11 +25,9 @@ On HarmonyOS the Computer Use runtime ships inside the app:
   another UI-automation technology to launch or observe apps.
 - The bootstrap below reads **ZCODE_CUA_PLUGIN_ROOT**; if it is missing, report
   **HELPER_UNAVAILABLE** instead of searching the filesystem or calling **hdc**.
-- Default target is the current screen (display 0). Do **not** call
-  **virtual_screen_start** unless the user explicitly asks for an isolated preview;
-  real-screen mode shares the user's desktop and does not create a floating preview.
-- If virtual-screen mode is explicitly requested, the app shows a floating preview;
-  closing that preview ends the session and destroys the virtual screen.
+- The target is always the current screen (display 0). There is no virtual screen,
+  no isolated preview and no floating preview window on this platform: never promise
+  one, and never look for **virtual_screen_start** — the tool does not exist here.
 - There is no accessibility tree on this platform: observe with screenshots and
   act on screenshot coordinates (visual mode).
 - A red agent cursor overlay follows move/click on the real screen; clicking pulses

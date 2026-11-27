@@ -1,5 +1,5 @@
 /*
- * OHOS 桥路径的唯一来源（specs/ohos-port/15 M4）。
+ * OHOS 桥路径的唯一来源（specs/ohos-port/implemented/15 M4）。
  *
  * 为什么单独成文件：`OHOS_HAPS_FILES_DIR` 被全盘访问、
  * 辅助操作权限、截图三个互不相关的能力 import——主题文件"拥有"了所有人的路径。而 node_repl

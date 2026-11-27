@@ -41,7 +41,7 @@ export async function stageAgentBundle({ repoRoot, platformKey, log = console.lo
   rmSync(glmDir, { recursive: true, force: true });
   mkdirSync(glmDir, { recursive: true });
   copyFileSync(cliBundlePath, stagedBundlePath);
-  // OHOS 兼容 preload 必须与 zcode.cjs 同目录（spec 09 §4.1.1）；存在性即开关。
+  // OHOS 兼容 preload 必须与 zcode.cjs 同目录（spec 02 §14）；存在性即开关。
   const compatPreloadSource = resolve(
     repoRoot,
     "apps/zcode-cli/packages/cli/dist/ohos-node-compat.cjs",

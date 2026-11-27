@@ -112,7 +112,7 @@ describe("node_repl MCP server", () => {
   });
 
   it("OHOS 运行时标记可单独启用 Computer Use（broker socket 键会被子进程 env 清洗剔除）", () => {
-    // specs/ohos-port/15：OHOS 的 runtime 走 ArkTS 文件桥，没有 broker socket；启用信号必须是
+    // specs/ohos-port/implemented/15：OHOS 的 runtime 走 ArkTS 文件桥，没有 broker socket；启用信号必须是
     // 独立的非敏感标记，否则 sanitizeZCodeRuntimeEnv 会把它从 MCP 子进程 env 里删掉。
     const ohosRuntime = captureComputerUseRuntimeFromEnvironment({
       ZCODE_OHOS_CUA_RUNTIME: "1",

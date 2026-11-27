@@ -46,7 +46,7 @@ pnpm ohos:bundle             # 打包：正式包（production 后端），版�
 `pnpm ohos:run` 用同一来源加 `-dev`，都不改 package.json。默认后端环境也不在构建脚本里——
 `ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle --env test`。
 发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后直接 `pnpm ohos:bundle`。细节见
-[specs/ohos-port/01](specs/ohos-port/01-构建与打包.md)「版本来源与后端环境」。
+[specs/ohos-port/implemented/01](specs/ohos-port/implemented/01-构建与打包.md)「版本来源与后端环境」。
 
 三类构建输入都不入库：`pnpm ohos:setup` 一次备齐 command-line-tools（写到 `packages/desktop/.cache/`，
 逐卷校验 sha256，并把根目录写进 `.env`）、Electron 运行时（368MB，校验 sha256）与原生编译输入
@@ -153,11 +153,11 @@ pnpm ohos:run -- --hqf --device 127.0.0.1:5555   # 改了构建产物（out/）�
 - UI 与业务开发和平台无关，照旧 `pnpm dev:desktop`（带 HMR）。只有适配层（main 的 ohos 分支、
   终端中继、环境引导）需要上真机。
 - 中文路径别用在鸿蒙工程里：`devecocli create` 与 hvigor 都只接受 ASCII 工程路径。工作区可以带
-  中文，工程建在纯 ASCII 目录即可（详见 [specs/ohos-port/03](specs/ohos-port/03-平台权限与系统约束.md)）。
+  中文，工程建在纯 ASCII 目录即可（详见 [specs/ohos-port/implemented/03](specs/ohos-port/implemented/03-平台权限与系统约束.md)）。
 
 ## 自行签名安装（权限提示）
 
-Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 7 个 `system_basic` 受限权限，
+Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 8 个受限权限（`system_basic` / `manual_settings`），
 **签名用的 Profile 必须在 `allowed-acls` 里逐条写上**，否则装机直接报 9568289。
 
 | 受限权限                                            | 用途                                 | 备注                                                       |
@@ -169,6 +169,7 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 | `ohos.permission.READ_WRITE_USER_FILE`              | 读写真实用户 home                    | 缺了用户 shell 环境注入失效                                |
 | `ohos.permission.READ_PASTEBOARD`                   | 读取剪贴板                           |                                                            |
 | `ohos.permission.READ_WRITE_DESKTOP_DIRECTORY`      | Desktop 目录读写                     | 未授予时 Desktop 报 EPERM，只有全盘权限不够                |
+| `ohos.permission.SYSTEM_FLOAT_WINDOW`               | 电脑控制的 Agent 指针覆盖层          | 缺失时电脑控制可用但看不到指针                             |
 
 前两项是应用能跑起来的底线，**不要为了绕过安装限制删掉它们**——删了也照样卡在其余受限权限上。
 
@@ -177,10 +178,10 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 正式 HAP 一律按未签名产出，签名由使用者自己处理；本仓库只保证 `pnpm ohos:run` 装出来的 dev 包
 能装上。两种做法：
 
-| 方式              | 步骤                                                                                                                                                            | 说明                                                                                                                                                                                                                                   |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| devecocli（推荐） | 在 `packages/desktop/ohos/` 下执行 `devecocli auth login`（浏览器登录华为账号，一次性），再执行 `devecocli signature generate --product dev`                    | 自动申请带上述 ACL 的调试 Profile，并写好 `build-profile.json5` 的 `dev` 条目。`ohos:run` 用的就是独立的 `dev` product（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [19](specs/ohos-port/19-开发包身份.md)），发现签名缺失会自动调它生成 |
-| AGC 手动          | 申请调试证书与 Profile 时勾上受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `dev` 条目材料 | 正式 HAP 若要自己签名，同样按模板填，不在本仓库维护范围                                                                                                                                                                                |
+| 方式              | 步骤                                                                                                                                                            | 说明                                                                                                                                                                                                                                               |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| devecocli（推荐） | 在 `packages/desktop/ohos/` 下执行 `devecocli auth login`（浏览器登录华为账号，一次性），再执行 `devecocli signature generate --product dev`                    | 自动申请带上述 ACL 的调试 Profile，并写好 `build-profile.json5` 的 `dev` 条目。`ohos:run` 用的就是独立的 `dev` product（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [19](specs/ohos-port/implemented/19-开发包身份.md)），发现签名缺失会自动调它生成 |
+| AGC 手动          | 申请调试证书与 Profile 时勾上受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `dev` 条目材料 | 正式 HAP 若要自己签名，同样按模板填，不在本仓库维护范围                                                                                                                                                                                            |
 
 ### 报错对照
 
@@ -209,11 +210,13 @@ hdc shell "hilog -G 16M" && hdc shell "hilog -x -T Electron" # 应用日志（ma
 
 ## 深入阅读
 
-| 主题                                                                   | 文档                                                                                 |
-| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| 移植入口：关键决策（为什么 Electron / 为什么 zsh+brew 可行）、问题速查 | [specs/ohos-port/README.md](specs/ohos-port/README.md)                               |
-| 环境要求、构建 / 热推命令、常见坑                                      | [specs/ohos-port/01-构建与打包.md](specs/ohos-port/01-构建与打包.md)                 |
-| 移植遇到的问题与解法（按适配点）                                       | [specs/ohos-port/02-运行时架构与适配层.md](specs/ohos-port/02-运行时架构与适配层.md) |
-| 平台事实清单：权限 / V8 ABI / 沙箱约束（改适配层前必读）               | [specs/ohos-port/03-平台权限与系统约束.md](specs/ohos-port/03-平台权限与系统约束.md) |
-| 功能可用性清单：上游合入后哪些用不了、有入口点不动、能用但换了做法     | [specs/ohos-port/21-上游能力可用性清单.md](specs/ohos-port/21-上游能力可用性清单.md) |
-| 鸿蒙新增能力：上游没有、为鸿蒙新加的功能                               | [specs/ohos-port/22-鸿蒙新增能力.md](specs/ohos-port/22-鸿蒙新增能力.md)             |
+移植规格按状态分两个目录：`specs/ohos-port/implemented/`（已实现）与 `specs/ohos-port/planned/`（已规划未实现）。放置与命名规则见 [specs/ohos-port/README.md](specs/ohos-port/README.md)。
+
+| 主题                                                               | 文档                                                                                                         |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
+| 移植入口：文档放置规则、索引、关键决策与阅读顺序                   | [specs/ohos-port/README.md](specs/ohos-port/README.md)                                                       |
+| 环境要求、构建 / 热推命令、常见坑                                  | [specs/ohos-port/implemented/01-构建与打包.md](specs/ohos-port/implemented/01-构建与打包.md)                 |
+| 移植遇到的问题与解法（按适配点）                                   | [specs/ohos-port/implemented/02-运行时架构与适配层.md](specs/ohos-port/implemented/02-运行时架构与适配层.md) |
+| 平台事实清单：权限 / V8 ABI / 沙箱约束（改适配层前必读）           | [specs/ohos-port/implemented/03-平台权限与系统约束.md](specs/ohos-port/implemented/03-平台权限与系统约束.md) |
+| 功能可用性清单：上游合入后哪些用不了、有入口点不动、能用但换了做法 | [specs/ohos-port/implemented/21-上游能力可用性清单.md](specs/ohos-port/implemented/21-上游能力可用性清单.md) |
+| 鸿蒙新增能力：上游没有、为鸿蒙新加的功能                           | [specs/ohos-port/implemented/22-鸿蒙新增能力.md](specs/ohos-port/implemented/22-鸿蒙新增能力.md)             |

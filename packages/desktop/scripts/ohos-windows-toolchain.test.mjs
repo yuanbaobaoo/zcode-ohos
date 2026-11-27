@@ -1,4 +1,4 @@
-// OHOS 工具链在 Windows/POSIX 两侧的解析与参数口径（specs/ohos-port/01「Windows 原生构建」）。
+// OHOS 工具链在 Windows/POSIX 两侧的解析与参数口径（specs/ohos-port/implemented/01「Windows 原生构建」）。
 // 这些用例只做纯函数/临时目录验证，不依赖本机是否装了 command-line-tools 或 OHOS SDK。
 
 import {
@@ -583,7 +583,7 @@ it("安装规划文案：版本/体积/缓存目录取自同一份分卷计划",
   expect(describeProvisionPlan(null)).toBeNull();
 });
 
-// ── 版本来源与 ohos:bundle 参数（specs/ohos-port/01「版本来源与后端环境」、04）──
+// ── 版本来源与 ohos:bundle 参数（specs/ohos-port/implemented/01「版本来源与后端环境」、04）──
 
 it("ohos:bundle 参数：默认全关，布尔开关与 -- 分隔符都按原意透传", () => {
   expect(parseOhosBundleOptions([])).toEqual({

@@ -1,5 +1,5 @@
 /*
- * 设备画像写入（模拟器判定唯一事实源，specs/ohos-port/06）：主页面 aboutToAppear
+ * 设备画像写入（模拟器判定唯一事实源，specs/ohos-port/implemented/06）：主页面 aboutToAppear
  * 同步写 device-profile.json（早于 XComponent 构建 → 早于 electron main 读取），
  * 供 main 决策是否降级 SwiftShader 软件渲染。写失败只告警：main 读不到按真机处理。
  */

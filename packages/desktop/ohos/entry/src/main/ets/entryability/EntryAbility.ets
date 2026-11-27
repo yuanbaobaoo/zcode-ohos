@@ -79,7 +79,7 @@ export default class EntryAbility extends WebAbility {
     super.onCreate(want, launchParam);
     this.startWindowThemeWatcher();
     applyWindowThemeFromBridge(this.context);
-    // CUA 独立 Helper（spec 27）：桥/指针归 :cua 进程；主进程只负责启动和按需唤醒它。
+    // CUA 独立 Helper（spec 13）：桥/指针归 :cua 进程；主进程只负责启动和按需唤醒它。
     this.startCuaHelper();
     this.startCuaRequestWatcher();
     // 自检钩子（spec 15 M3 排查）：`aa start ... --ps zcode.selftest capture|launch:<bundle>`。

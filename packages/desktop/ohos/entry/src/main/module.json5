@@ -26,8 +26,6 @@
       }
     ],
     "requestPermissions": [
-      // 以下受限权限暂移除：debug 签名 allowed-acls 为空会安装失败（9568289）。
-      // 恢复需在 AGC 为 Profile 申请 ACL：READ_WRITE_DESKTOP_DIRECTORY、READ_WRITE_USER_FILE。
       {
         "name": "ohos.permission.READ_PASTEBOARD",
         "reason": "$string:read_pasteboard",
@@ -86,7 +84,7 @@
         }
       },
       {
-        // 真屏 CUA 虚拟指针（spec 26）：TYPE_FLOAT 全局透明覆盖层，需 system_basic ACL。
+        // 真屏 CUA 虚拟指针（spec 13）：TYPE_FLOAT 全局透明覆盖层，需 system_basic ACL。
         "name": "ohos.permission.SYSTEM_FLOAT_WINDOW",
         "reason": "$string:system_float_window",
         "usedScene": {
@@ -188,7 +186,7 @@
         ],
       },
       {
-        // CUA 独立 Helper 进程（spec 27）：桥与指针归 :cua，不占用主进程生命周期。
+        // CUA 独立 Helper 进程（spec 13）：桥与指针归 :cua，不占用主进程生命周期。
         "name": "CuaHelperAbility",
         "srcEntry": "./ets/cuahelper/CuaHelperAbility.ets",
         "startWindowIcon": "$media:app_icon",
