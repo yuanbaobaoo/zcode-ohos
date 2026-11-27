@@ -810,7 +810,7 @@ contextBridge.exposeInMainWorld("zcode", {
     ipcRenderer.invoke(PlatformChannels.CanOpenCommunity, locale),
   /** 在系统文件管理器中打开指定路径 */
   openInFileManager: (path: string) => ipcRenderer.invoke(PlatformChannels.OpenInFileManager, path),
-  /** 查询 OHOS「访问全盘文件」授权状态（spec 08） */
+  /** 查询 OHOS「访问全盘文件」授权状态（impl-04） */
   getOhosFullDiskAccessStatus: (): Promise<OhosFullDiskAccessStatus> =>
     ipcRenderer.invoke(PlatformChannels.OhosFullDiskAccessStatus),
   /** 订阅 OHOS 全盘授权状态变化（main watch 桥文件推送），返回 disposer */
@@ -821,11 +821,11 @@ contextBridge.exposeInMainWorld("zcode", {
     ipcRenderer.on(PlatformChannels.OhosFullDiskAccessChanged, handler);
     return () => ipcRenderer.removeListener(PlatformChannels.OhosFullDiskAccessChanged, handler);
   },
-  /** 请求拉起 OHOS 全盘授权面板：main 落请求文件，ArkTS 前台轮询消费（spec 08） */
+  /** 请求拉起 OHOS 全盘授权面板：main 落请求文件，ArkTS 前台轮询消费（impl-04） */
   requestOhosFullDiskAccess: (): void => {
     ipcRenderer.send(PlatformChannels.OhosFullDiskAccessRequest);
   },
-  /** 查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（spec 13） */
+  /** 查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（impl-06） */
   getOhosComputerControlStatus: (): Promise<OhosComputerControlStatus> =>
     ipcRenderer.invoke(PlatformChannels.OhosComputerControlStatus),
   /** 订阅 OHOS 辅助操作授权状态变化（main watch 桥文件推送），返回 disposer */
@@ -836,7 +836,7 @@ contextBridge.exposeInMainWorld("zcode", {
     ipcRenderer.on(PlatformChannels.OhosComputerControlChanged, handler);
     return () => ipcRenderer.removeListener(PlatformChannels.OhosComputerControlChanged, handler);
   },
-  /** 请求拉起 OHOS 辅助操作授权引导：main 落请求文件，ArkTS 服务 1s tick 消费（spec 13） */
+  /** 请求拉起 OHOS 辅助操作授权引导：main 落请求文件，ArkTS 服务 1s tick 消费（impl-06） */
   requestOhosComputerControlPermission: (): void => {
     ipcRenderer.send(PlatformChannels.OhosComputerControlRequest);
   },

@@ -100,7 +100,7 @@ test("nodeSqliteCompat: 建表 / 命名与位置参数写读 / changes / 事务 
 
 test("nodeSqliteCompat: setReadBigInts 只影响当前语句（迁移后会话索引 BigInt 回归）", () => {
   // 根因：旧绑定把 readBigInts 挂在连接上；迁移备份对一条语句开启后，同连接所有
-  // INTEGER 都变 BigInt，sessions-index 的 JSON 编码抛序列化错误（spec 21）。
+  // INTEGER 都变 BigInt，sessions-index 的 JSON 编码抛序列化错误（impl-10）。
   const db = new moduleUnderTest.DatabaseSync(":memory:");
   try {
     db.exec("CREATE TABLE a (x INTEGER); CREATE TABLE b (y INTEGER)");

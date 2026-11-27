@@ -9,7 +9,7 @@ import type {
   OhosPtyMainToHostMessage,
 } from "@zcode/services/terminal/ohosTerminalPty";
 
-// OHOS 终端 broker（spec 02 §9）：Main 只启动 CLT Node 子进程并转发消息，zsh 由 broker 持有。
+// OHOS 终端 broker（impl-03 §9）：Main 只启动 CLT Node 子进程并转发消息，zsh 由 broker 持有。
 // Host 仍是 utilityProcess（看不到 /usr/bin），经 MessagePort 使用原 ohos-pty 协议。
 
 interface BrokerDependencies {

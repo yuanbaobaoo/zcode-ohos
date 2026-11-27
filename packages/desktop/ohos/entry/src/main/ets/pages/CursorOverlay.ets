@@ -1,4 +1,4 @@
-// CUA 指针页面壳：真正的 UI 与资源在 cua HAR（spec 13）。
+// CUA 指针页面壳：真正的 UI 与资源在 cua HAR（impl-06）。
 import { CuaCursorOverlay } from 'cua';
 
 @Entry

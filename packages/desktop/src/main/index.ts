@@ -339,7 +339,7 @@ observeCredentialKeyFailures((diagnostic) =>
 // 修复：Main 在首次访问凭据前开启（全平台）：未绑定来源的目录回退到私有文件密钥；已绑定来源且
 // 密钥确定拿不到时，后台备份并清空凭据库、解除绑定，用户重新登录即可。界面不提示，只记日志。
 // Host/内置 CLI 经凭据桥跟随 Main；独立 CLI、Server 不开启。
-// OHOS：系统资产库（spec 16）由 createDesktopCredentialCipher 注入 keyStore；回退与自动重置
+// OHOS：系统资产库（impl-04）由 createDesktopCredentialCipher 注入 keyStore；回退与自动重置
 // 沿用下面这套全平台规则，因此 Main 不再单独 bootstrap OHOS 凭据存储。
 const fallbackEnabled = enablePrivateFileKeyFallback({
   onFallback: (diagnostic) =>
@@ -368,7 +368,7 @@ const localMediaPreviewPathRegistry = createLocalMediaPreviewPathRegistry();
 // e2e 由 Chromedriver 管理远程调试端口；如果这里继续固定到 9229，
 // 会和开发态已打开的 ZCode Dev 抢端口，导致 WebDriver session 创建前白屏超时。
 // 仅本地开发运行默认开启远程调试端口，并允许 e2e 通过环境变量交给 Chromedriver 接管。
-// OHOS 的 app.isPackaged 恒 false；9229 用于 ohos:run 的 CDP 验收（spec 02），
+// OHOS 的 app.isPackaged 恒 false；9229 用于 ohos:run 的 CDP 验收（impl-03），
 // 发布 HAP 也保持开启是已知副作用。
 const fixedRemoteDebuggingPortEnabled =
   (!app.isPackaged || isOhosRuntime()) &&
@@ -400,7 +400,7 @@ process.on("unhandledRejection", (reason) => {
   logger.error("unhandledRejection:", reason);
 });
 
-// OHOS 的 app.isPackaged 恒 false，但 HAP 已把图标 staged 到 resources 根（spec 04）。
+// OHOS 的 app.isPackaged 恒 false，但 HAP 已把图标 staged 到 resources 根（impl-02）。
 const packagedResources = app.isPackaged || isOhosRuntime();
 const iconPath =
   process.platform === "win32"
@@ -680,7 +680,7 @@ async function runBrowserCommandOnView(params: {
 let currentDesktopZoomLevel = 0;
 let currentDesktopWindowSize: DesktopWindowSize | undefined;
 const preloadPath = join(import.meta.dirname, "../preload/index.cjs");
-// 跟随数据根（spec 24）：dev 包为 ~/.zcode-dev/v2/setting.json，正式包为 ~/.zcode/v2/setting.json。
+// 跟随数据根（impl-08）：dev 包为 ~/.zcode-dev/v2/setting.json，正式包为 ~/.zcode/v2/setting.json。
 const settingsFile = resolveBootstrapSettingsFile();
 let activeAppShutdownPolicy = resolveAppShutdownPolicy("normal", process.platform);
 let activeAppShutdownKind: AppShutdownKind | null = null;
@@ -842,7 +842,7 @@ const UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT = 224;
 const UPDATE_STATUS_WINDOW_READY_HEIGHT = UPDATE_STATUS_WINDOW_PROGRESS_HEIGHT - 54;
 const UPDATE_STATUS_WINDOW_TRAFFIC_LIGHT_POSITION = { x: 10, y: 10 } as const;
 const mainSettingService = createSettingService();
-// Main 侧的凭据服务与 Host 共用同一个后端：OHOS 走系统资产库/私钥文件（spec 16），
+// Main 侧的凭据服务与 Host 共用同一个后端：OHOS 走系统资产库/私钥文件（impl-04），
 // 否则每个服务各自 createSystemCredentialCipher 会在没有钥匙串的平台上直接失败。
 const desktopCredentialCipher = createDesktopCredentialCipher(
   join(getCredentialsDir(), "credentials.json"),
@@ -1224,7 +1224,7 @@ app
   .whenReady()
   .then(() => powerMonitor.on("resume", () => void webRemoteControlManager.refreshNotifications()));
 app.on("will-quit", () => webRemoteControlManager.disposeNotifications());
-// OHOS 系统通知不随进程消亡：退出前撤销任务通知，否则图标滞留顶部栏且点击会复活应用（spec 02）。
+// OHOS 系统通知不随进程消亡：退出前撤销任务通知，否则图标滞留顶部栏且点击会复活应用（impl-03）。
 app.on("will-quit", () => closeAllTaskNotifications());
 
 let forceUpdateMainWindowCreationBlocked = false;
@@ -2377,7 +2377,7 @@ app.whenReady().then(async () => {
   // 鸿蒙：碰一碰投送收件（沙箱监听 → 数据根搬运 → 转发 renderer），非 OHOS 空操作。
   bootstrapOhosShareInbox(logger);
   // 鸿蒙：系统栏深浅跟随——启动先按 system 占位写桥文件，主题就绪后由 IPC 链覆盖；
-  // ArkTS 在窗口创建时读取（首窗晚于 renderer 主题就绪，时序成立，见 spec 07）。
+  // ArkTS 在窗口创建时读取（首窗晚于 renderer 主题就绪，时序成立，见 impl-05）。
   writeOhosWindowThemeFile("system", logger);
   // 插件 UI 沙箱：注册表 + renderer 可调 IPC；scheme 的 privileged 注册已随 zcode-media 在 ready 前完成。
   installPluginSandboxHost({
@@ -2890,7 +2890,7 @@ app.whenReady().then(async () => {
   // gate 照常生效，对真实用户零影响。
   const skipForceUpdateForLocalDevRuntime = !app.isPackaged;
   // 官方 minimalVersion 指上游桌面版发版线；鸿蒙版版本节奏独立（GitHub tag），
-  // 被 gate 卡住时其"自动升级"又不可用，只会堵死启动，故整体跳过（spec 04）。
+  // 被 gate 卡住时其"自动升级"又不可用，只会堵死启动，故整体跳过（impl-02）。
   const skipForceUpdateForOhosRuntime = isOhosRuntime();
   const forceUpdateGuardResult =
     ZCODE_PRODUCT_FLAVOR === "production" &&
@@ -2912,7 +2912,7 @@ app.whenReady().then(async () => {
     logger.info("[force-update] 本地 dev 构建（未打包）跳过远端强制升级检查");
   } else if (skipForceUpdateForOhosRuntime) {
     logger.info(
-      "[force-update] OHOS 运行时跳过远端强制升级检查（版本线独立，见 specs/ohos-port/implemented/04）",
+      "[force-update] OHOS 运行时跳过远端强制升级检查（版本线独立，见 specs/ohos-port/impl/impl-02）",
     );
   }
   if (forceUpdateGuardResult.blocked) {

@@ -1,8 +1,12 @@
-# 06 模拟器检测与软件渲染降级
+# impl-05 显示、主题与性能
 
-> 状态：已实现（2in1 模拟器与真机验证；平板模拟器受系统图形栈限制）· 设置项 `desktopOhosRenderCompat`
+> 状态：已实现 · 模拟器渲染降级、系统栏深浅跟随、真机渲染基线
 
-## 背景
+本模块覆盖画面怎么出来：模拟器上的软件合成降级、系统栏颜色如何跟随应用主题、以及真机渲染的实测基线与残余风险。
+
+## 模拟器检测与软件渲染降级
+
+### 背景
 
 DevEco 模拟器（平板和 2in1 都实测过）的 GPU 直通扛不住 Chromium GPU 进程的用法：
 
@@ -14,7 +18,7 @@ DevEco 模拟器（平板和 2in1 都实测过）的 GPU 直通扛不住 Chromiu
   `skia_output_device_buffer_queue` 写 `OH_NativeWindow` buffer，本来就不依赖 GPU。
 - 实测：注入 `use-gl=angle` + `use-angle=swiftshader` 后 GPU 进程稳定、登录页完整、可交互，CPU 约 8%。
 
-## 判据
+### 判据
 
 | 环境                         | const.product.model | const.product.name  | hardwareversion | 判定   |
 | ---------------------------- | ------------------- | ------------------- | --------------- | ------ |
@@ -28,7 +32,7 @@ DevEco 模拟器（平板和 2in1 都实测过）的 GPU 直通扛不住 Chromiu
 - 没采用的旁路：`ohos.qemu.hvd.name` 只在模拟器里存在，但只有 shell 能读；`/proc/cpuinfo` 和
   device-tree 在模拟器里连 shell 都没权限。app 通道用不了。
 
-## 所有权与事件顺序
+### 所有权与事件顺序
 
 ```
 ArkTS 页面 aboutToAppear（NodeHandleWindow / Index 二选一被加载，均接入）
@@ -48,7 +52,7 @@ XComponent 创建 → adapter 拉起 electron runtime → main/index.js 顶部 i
   绝不会把真机降级成软件渲染。
 - profile 每次启动覆盖写，幂等，不用考虑版本迁移。
 
-## 三态设置
+### 三态设置
 
 `setting.json` 里加了 `desktopOhosRenderCompat`：
 
@@ -61,9 +65,9 @@ XComponent 创建 → adapter 拉起 electron runtime → main/index.js 顶部 i
 设置页在 OHOS 平台可见，改完要重启生效。链路是 shared zod schema + protocol + SettingsPage，和
 `desktopChromiumHardwareAccelerationEnabled` 同一套 plumbing。
 
-> 设置文件跟随数据根（[24](./24-开发包数据根.md)）：`resolveOhosRenderCompatSettingsFile()` 用 `getZCodeDataRootDir()` 拼路径，dev 包读 `~/.zcode-dev/v2/setting.json`，正式包读 `~/.zcode/v2/setting.json`。早期引导在数据根确定之后才读它（index.ts import 顺序）。
+> 设置文件跟随数据根（[impl-08](impl-08-开发包与数据根.md)）：`resolveOhosRenderCompatSettingsFile()` 用 `getZCodeDataRootDir()` 拼路径，dev 包读 `~/.zcode-dev/v2/setting.json`，正式包读 `~/.zcode/v2/setting.json`。早期引导在数据根确定之后才读它（index.ts import 顺序）。
 
-## 边界
+### 边界
 
 - 只在 `isOhosRuntime()` 下生效；mac / win / linux 桌面构建零行为变化（文件和设置都不存在，天然 no-op）。
 - 和 `app.disableHardwareAcceleration()` 独立并存：那是上游既有的全局禁硬加速能力。本机制在 v40
@@ -71,7 +75,7 @@ XComponent 创建 → adapter 拉起 electron runtime → main/index.js 顶部 i
 - 平板模拟器整屏黑属于系统级图形栈崩溃，本机制只救应用窗口，系统 UI 恢复不在应用能力范围，按验收
   矩阵如实记录。
 
-## v40 的策略
+### v40 的策略
 
 **现象**：模拟器主页交互或重绘时闪屏、黑屏，过几分钟自己恢复。hilog 里 GPU 初始化报
 `libGLESv2_angle.so: No such file or directory`，随后系统 `render_service/DGLES` 持续输出
@@ -98,7 +102,7 @@ GPU 进程 PID 稳定、日志里没有 `Restarting GPU process`；没有 `libGL
 时也会以约 2Hz 出现。真正的判据是 GPU 进程重启循环，加上交互期间截帧出现整窗黑帧。另外 GPU 崩溃
 循环之后，即使改回软件合成，也建议重启一次模拟器，把损坏的系统合成器状态清掉。
 
-## 验收场景
+### 验收场景
 
 | #   | 场景                     | 预期                                                          | 实测                                                                                                                                                                                                                                                                                                         |
 | --- | ------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -108,3 +112,127 @@ GPU 进程 PID 稳定、日志里没有 `Restarting GPU process`；没有 `libGL
 | 4   | 真机改 software 后重启   | SwiftShader 生效（证明开关通路），改回 auto 恢复              | —                                                                                                                                                                                                                                                                                                            |
 | 5   | profile 缺失或损坏       | 不注入，行为和现状一致（不崩、不降级真机）                    | —                                                                                                                                                                                                                                                                                                            |
 | 6   | 单测                     | parse 判废矩阵、emulator 判据、flat/haps 候选推导、三态决策表 | 4/4 通过；第 4 条的 UI 侧要登录态，自动化没覆盖，留人工验收                                                                                                                                                                                                                                                  |
+
+## 系统栏主题跟随
+
+鸿蒙 PC 的系统栏（顶部状态栏 + 底部 Dock/任务栏）颜色由桌面进程（sceneboard）渲染，
+应用可控维度只有**深/浅/跟随系统三态**（`ApplicationContext.setColorMode`），不能自定义
+任意颜色（`setWindowSystemBarProperties` 的颜色字段在 PC 形态调用成功但视觉无效）。
+
+### 行为定义
+
+- 启动时按**应用主题设置**（设置 → 外观）声明系统栏深浅：深色主题 → 深色系统栏，
+  浅色 → 浅色，跟随系统 → 不声明（保持系统默认）。
+- 运行期主题切换立即同步系统栏，不要求重启；EntryAbility 监听桥文件写入关闭事件并再次
+  调用 `setColorMode`。
+- 与窗口最大化/还原无关：主题变化是唯一触发源，最大化/还原不读写主题状态。
+
+### 实现链路
+
+```
+renderer 主题（useDesktopNativeThemeSync）→ IPC SetTitleBarTheme
+  → main: nativeTheme.themeSource（在 libelectron.so 内空转，不触达 ArkTS，埋点实证）
+  → main（本特性新增）: 写沙箱桥文件 /data/storage/el2/base/haps/zcode/files/window-theme.json
+       ↓ 同一文件（share-inbox 先例的沙箱双视图：Node 扁平路径 = ArkTS context.filesDir）
+ArkTS EntryAbility.onCreate（窗口创建前，早于主窗渲染）
+  → 监听 context.filesDir/window-theme.json 的 IN_CLOSE_WRITE
+  → 读 context.filesDir/window-theme.json
+  → setColorMode(DARK / LIGHT / NOT_SET)
+  → WMS 按会话 colorMode 渲染系统栏（GetCallerSessionColorMode 实证）
+
+运行期 SetTitleBarTheme 写入桥文件并关闭
+  → 同一个 EntryAbility watcher 收到事件
+  → 复用启动读取与 setColorMode 路径
+```
+
+启动时 main 先写 `system` 占位，主题就绪后由 IPC 链覆盖为真实主题（首窗晚于 renderer
+就绪，时序成立）。主题事实仍只由 main 的主题 IPC handler 写入，EntryAbility 不缓存第二份
+主题状态。先启动 watcher 再执行首次读取，避免首次读取与监听建立之间漏掉一次主题切换；
+`IN_CLOSE_WRITE` 保证只在写入关闭后消费，重复事件幂等。watcher 随 EntryAbility 销毁停止。
+
+#### 平台事实（设备实证）
+
+| 事实                                          | 证据                                                                        |
+| --------------------------------------------- | --------------------------------------------------------------------------- |
+| 系统栏颜色 = 应用 colorMode 三态              | WMS 日志 `GetCallerSessionColorMode`；PoC setColorMode(0) 使 Dock 由浅转深  |
+| setColorMode 运行时可再次生效                 | watcher 直调后 DARK/LIGHT/NOT_SET 均即时改变 Dock，devecocli 截图与日志实证 |
+| `setWindowSystemBarProperties` 颜色不生效     | 状态栏设红/导航栏设蓝，API resolve 成功但像素无变化                         |
+| `nativeTheme.themeSource` setter 不触达 ArkTS | main 设 dark 后 ArkTS `setSystemNativeTheme/setAppColorMode` 埋点零输出     |
+| 沙箱双视图                                    | Node `/data/storage/el2/base/haps/zcode/files` = ArkTS `context.filesDir`   |
+
+### 文件桥格式
+
+- 路径：`haps/zcode/files/window-theme.json`，内容 `{"theme":"dark"|"light"|"system"}`。
+- 写方唯一：main 的 `SetTitleBarTheme` handler + 启动兜底（`desktopOhosWindowTheme.ts`）。
+- 读方唯一：ArkTS `EntryAbility`（启动及 watcher 均复用 `applyWindowThemeFromBridge`）。
+- 文件缺失 → 不声明；文件损坏 → 记录警告，启动时不声明，运行期保留当前系统栏模式。
+
+### 验收场景
+
+1. 深色主题 + 重启 → Dock/状态栏深 rgb(67,73,73)（与 DevEco Studio 一致）✓（既有实测）
+2. 浅色主题 + 重启 → 系统栏回浅 rgb(207,213,212) ✓（既有实测）
+3. 不重启执行深色 → 浅色 → 深色 → 跟随系统，Dock 均即时跟随 ✓（
+   devecocli 标识为 MateBook Pro / emulator / 2in1 的测试设备）；日志依次为
+   `light/colorMode:1`、`dark/colorMode:0`、`system/colorMode:-1`。
+4. 场景 3 全程保持最大化（devecocli 布局边界 `[0,0,3120,1955]`），使用 devecocli 点击、
+   截图并复核布局 ✓；不纳入普通窗口主题切换。
+5. 文件缺失/损坏不导致入口生命周期异常；运行期损坏时保留当前系统栏模式（既有降级路径，
+   本轮未主动破坏桥文件复测）。
+
+## 真机渲染性能基线
+
+真机 UI「卡」的定位结论与可复测基线。本文只记录**已实测**的事实与判定口径，不含优化承诺。
+
+### 环境
+
+HUAWEI MateBook Pro `HAD-W32` / `2in1` / HarmonyOS 7.0.0.115 / API 26 /
+3120×2080 @ 60Hz / 系统缩放 1.9（小数缩放）/ Electron v40.0.1（Chromium 144）。
+
+### 已确认结论
+
+| 维度           | 实测                                                                 | 判定                                      |
+| -------------- | -------------------------------------------------------------------- | ----------------------------------------- |
+| GPU 合成       | `gpu_compositing=enabled`、`rasterization=enabled`、`webgl2=enabled` | 硬件加速正常，**不是软件渲染**            |
+| GPU 进程       | 启动 1 次、无 `Restarting GPU process`                               | 图形栈稳定                                |
+| V8 JIT         | `--js-flags` 为空、WASM 可编译                                       | **不是 jitless**                          |
+| 空闲帧节奏     | 60.3fps、p95 16.7ms、0 长任务                                        | 空闲管线准时                              |
+| 空闲 CPU       | renderer 1.5%、GPU 2.7%、0 个运行中动画                              | 无持续重绘                                |
+| 渲染线程优先级 | `nice=-8`                                                            | 未被降级调度                              |
+| 纯 JS 计算     | numeric 128.5k / strings 3.5k / objects 386 ops/ms                   | 比 M 系列 Mac **慢 2.4–3.4x**（硬件差）   |
+| 12000 节点 DOM | build 99ms、首次 layout **652ms**、滚动最差帧 283ms                  | 比同基准下 Mac（8ms / 47ms）**慢 10–14x** |
+| 真实会话首屏   | 890 个 DOM 节点、打开会话 0 长任务                                   | 常规会话**不存在**首屏大布局问题          |
+
+**结论**：管线健康；瓶颈是 Blink 的 style/layout 吞吐（同一份 DOM 比 Mac 慢 10–14x，
+其中 2.4–3.4x 由 CPU 解释，其余 3–5x 归因未定，属厂商 Chromium 移植层，本文不给结论）。
+显示器 60Hz 是观感上限，应用侧不可改。
+
+### 虚拟滚动现状（勿重复实现）
+
+会话列表**已有**虚拟滚动：`packages/ui/src/v4/ConversationTimeline.tsx` 以
+`ConversationTurnRenderUnit`（一轮）为虚拟单位，`@tanstack/react-virtual`，
+`ROW_OVERSCAN = 2`，动态高度经 `measureElement` 回写。详见
+[docs/ui/chat-virtual-scroll.md](../../../docs/ui/chat-virtual-scroll.md)。
+
+因此「首屏一次性挂载整段历史」不成立，**不要再引入第二套虚拟化**。
+
+### 残余风险
+
+单轮内部（一条 assistant 回复里的全部 tool 块）不再虚拟化，元素量随工具调用数线性增长。
+这是唯一可能触发 652ms 量级布局的形态。上线前若要治理，**另开 spec**：需明确单轮挂载上限、
+折叠/分页的交互契约与 E2E，不能在 OHOS 分支里单独做（违反「平台差异只在适配层」）。
+
+### 复测方法
+
+真机 CDP（`9229` = renderer，见 [impl-01](impl-01-构建与打包.md)）就绪后：
+
+```bash
+hdc fport tcp:9229 tcp:9229
+node packages/desktop/scripts/ohos-device-cdp.mjs info
+```
+
+- GPU/JIT/显示器：main 里 `app.getGPUFeatureStatus()`、`screen.getPrimaryDisplay()`、
+  renderer 里 `new WebAssembly.Module(...)`；
+- 布局吞吐：在 renderer 注入固定 DOM 规模的前后对比基准，量 `offsetHeight` 强制 layout 与
+  rAF 帧间隔；对照必须在同规模、同窗口宽度下进行。
+
+验收口径：常规会话打开时不应出现 >50ms 长任务；出现即回到本文定位残余风险。

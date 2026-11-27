@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { getZCodeDataRootDir, setDataBaseDir } from "@zcode/services/node";
 import { ZCODE_CREDENTIALS_FILE_ENV } from "@zcode/shared/credential-security";
 
-// 跟随数据根（spec 24）：开发包的数据根不是 {HOME}/.zcode，仍读同一处的设置。
+// 跟随数据根（impl-08）：开发包的数据根不是 {HOME}/.zcode，仍读同一处的设置。
 export function resolveBootstrapSettingsFile(dataRoot: string = getZCodeDataRootDir()): string {
   return join(dataRoot, "v2", "setting.json");
 }

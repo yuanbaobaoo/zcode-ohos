@@ -1,10 +1,10 @@
 /*
- * OHOS 桥路径的唯一来源（specs/ohos-port/implemented/15 M4）。
+ * OHOS 桥路径的唯一来源（specs/ohos-port/impl/impl-06）。
  *
  * 为什么单独成文件：`OHOS_HAPS_FILES_DIR` 被全盘访问、
  * 辅助操作权限、截图三个互不相关的能力 import——主题文件"拥有"了所有人的路径。而 node_repl
  * 的 CUA runtime 又在 `packages/zcode-cua/ohos-computer-use.js` 里手写了同一批绝对路径。
- * 同一批沙箱路径必须只有一个来源，否则打包/视图变化时只能靠真机发现（spec 02/07 双视图）。
+ * 同一批沙箱路径必须只有一个来源，否则打包/视图变化时只能靠真机发现（impl-03/impl-05 双视图）。
  *
  * 约定：这里只放路径与文件名常量，不放行为；ArkTS 侧（`context.filesDir` 视图）与这里的
  * `computer-control` 目录名由 `ohosBridgePathsContract.test.ts` 钉住一致。

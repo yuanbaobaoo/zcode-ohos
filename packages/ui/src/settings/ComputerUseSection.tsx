@@ -103,7 +103,7 @@ export function ComputerUseSection({
     (isMacDesktop ?? supportsLocalMacCuaPermissionOnboarding(platform)) &&
     isLocalWorkspace;
   const supportsLocalWindowsWorkspace = isWindowsDesktop && isLocalWorkspace;
-  // OHOS：执行端是随包的 ArkTS 服务，无 Helper；与 Windows 一样只需插件总开关（spec 13）。
+  // OHOS：执行端是随包的 ArkTS 服务，无 Helper；与 Windows 一样只需插件总开关（impl-06）。
   const supportsLocalOhosWorkspace = platform.isOhos === true && isLocalWorkspace;
   const supportsComputerUseSettings =
     supportsLocalMacWorkspace || supportsLocalWindowsWorkspace || supportsLocalOhosWorkspace;
@@ -158,7 +158,7 @@ export function ComputerUseSection({
   const cuaEnabled = cuaPlugin?.enabled ?? false;
   const cuaToggling = togglingPluginId === ZCODE_CUA_OFFICIAL_PLUGIN_ID;
 
-  // OHOS「辅助操作」(CONTROL_DEVICE) 门控（spec 13）：未授权时总开关真 disabled（两个方向
+  // OHOS「辅助操作」(CONTROL_DEVICE) 门控（impl-06）：未授权时总开关真 disabled（两个方向
   // 都不响应点击，产品裁定对齐全盘文件观感），授权引导弹窗挂在行描述；授权经 ArkTS 轮询 →
   // status.json → main watch 推送回流后自动解锁。
   // fail-closed：状态未回流（查询在途/桥缺失）也锁——乐观 setEnabled 下漏拦一次就会翻转滑块。
@@ -175,7 +175,7 @@ export function ComputerUseSection({
   const [ohosPermissionDialogOpen, setOhosPermissionDialogOpen] = useState(false);
   const onOhosPermissionGrant = useCallback((): void => {
     setOhosPermissionDialogOpen(false);
-    // main 落请求文件、ArkTS 前台消费拉系统面板；不乐观翻转任何 UI 状态（spec 08 同款）。
+    // main 落请求文件、ArkTS 前台消费拉系统面板；不乐观翻转任何 UI 状态（impl-04 同款）。
     platform.requestOhosComputerControlPermission?.();
   }, [platform]);
   useEffect(() => {
@@ -377,7 +377,7 @@ export function ComputerUseSection({
 
   const onTogglePlugin = useCallback(
     async (next: boolean) => {
-      // 写入点兜底（spec 13）：UI 层未授权时滑块已真 disabled，这里再拦一次「启用」——
+      // 写入点兜底（impl-06）：UI 层未授权时滑块已真 disabled，这里再拦一次「启用」——
       // 合成事件/滞后闭包/其它调用路径都到不了乐观 setEnabled。
       if (next && ohosPermissionMissingRef.current) {
         setOhosPermissionDialogOpen(true);
@@ -779,7 +779,7 @@ export function ComputerUseSection({
     <div className="space-y-4">
       {/* 总开关：开/关 zcode-cua 插件（同步其 MCP + skill）。描述文字保持原文；
           未授权时滑块真 disabled，其上盖透明遮罩承接点击（弹授权引导）与 hover 提示，
-          授权回流后遮罩隐藏（产品裁定，spec 13）。 */}
+          授权回流后遮罩隐藏（产品裁定，impl-06）。 */}
       <SettingsGroupCard>
         <SettingsRow
           searchId="settings.computerUse.toggleLabel"
@@ -925,7 +925,7 @@ export function ComputerUseSection({
         </>
       ) : null}
 
-      {/* OHOS 辅助操作授权引导（spec 13）：门控点击触发；「去开启」走请求文件链路，
+      {/* OHOS 辅助操作授权引导（impl-06）：门控点击触发；「去开启」走请求文件链路，
           授权回流后 useEffect 自动收起。 */}
       {supportsLocalOhosWorkspace ? (
         <AlertDialog open={ohosPermissionDialogOpen} onOpenChange={setOhosPermissionDialogOpen}>

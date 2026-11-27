@@ -41,7 +41,7 @@ function V4ComposerCuaEntryImpl(props: V4ComposerCuaEntryProps) {
     platform !== null &&
     services !== null &&
     (supportsLocalMacCuaPermissionOnboarding(platform) ||
-      // OHOS 的 UA 报 Linux，只认 preload 注入的 isOhos（spec 13）；漏了它入口整个不挂载。
+      // OHOS 的 UA 报 Linux，只认 preload 注入的 isOhos（impl-06）；漏了它入口整个不挂载。
       supportsLocalOhosCuaEntry(platform) ||
       supportsLocalWindowsCuaEntry(platform));
   if (!platformSupported) return null;

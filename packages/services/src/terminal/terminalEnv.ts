@@ -99,7 +99,7 @@ export function resolveTerminalEnv(
     nextEnv.PATH = resolveDarwinTerminalPath(env);
   }
 
-  // 鸿蒙的 PATH 来自 host 的登录 shell 快照（spec 02）；这里只补系统目录，避免
+  // 鸿蒙的 PATH 来自 host 的登录 shell 快照（impl-03）；这里只补系统目录，避免
   // 快照里 PATH 缺 /usr/local/bin 等系统条目时 ls 一类基础命令不可见。
   applyOhosTerminalEnv(nextEnv, env, shell, { mergePathEntries, isExecutable });
 

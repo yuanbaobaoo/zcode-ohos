@@ -7,7 +7,7 @@ const RETRY_DELAYS_MS = [25, 50, 100] as const;
 const RETRY_ATTEMPTS_FIELD = "zcodeOfficialPluginCacheAttempts";
 const TRANSIENT_ERROR_CODES = new Set(["EACCES", "EBUSY", "EEXIST", "ENOTEMPTY", "EPERM"]);
 
-// OHOS HAP 打包过滤点开头条目，build-ohos 把官方插件清单平铺成 zcode-flat/*（spec 02）。
+// OHOS HAP 打包过滤点开头条目，build-ohos 把官方插件清单平铺成 zcode-flat/*（impl-03）。
 // 收集与校验都以规范化路径为准，缓存形态因此与其它平台一致。
 const FLAT_SEED_PATHS: ReadonlyMap<string, string> = new Map([
   ["zcode-flat/plugin.json", ".zcode-plugin/plugin.json"],

@@ -83,7 +83,7 @@ export function useCuaComposerEntry({
   const pluginEnabled = cuaPlugin?.enabled === true;
 
   const pluginManagementService = services.pluginManagementService;
-  // OHOS 必须纳入（spec 13）：否则插件 store 在鸿蒙主页永远不初始化，入口拿不到启用态。
+  // OHOS 必须纳入（impl-06）：否则插件 store 在鸿蒙主页永远不初始化，入口拿不到启用态。
   const platformSupported =
     (macLocalDesktop || windowsLocalDesktop || ohosLocalDesktop) && isLocalWorkspace;
   // 插件列表是按钮状态的必要输入。store 是全局单例且 initialize 内部按 workspaceKey 做了

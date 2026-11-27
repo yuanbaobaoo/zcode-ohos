@@ -1,4 +1,4 @@
-// 鸿蒙更新检查：三级数据源降级（GitHub API → atom → gitcode 镜像），规则见 spec 04。
+// 鸿蒙更新检查：三级数据源降级（GitHub API → atom → gitcode 镜像），规则见 impl-02。
 // 解析与排序在 @zcode/shared 的 ohosReleaseVersion.ts；网络收口镜像 forceUpdateGuard.ts。
 
 import {
@@ -67,7 +67,7 @@ export async function fetchLatestOhosRelease(options: {
   }
 }
 
-// 直连 session：绕开 main 进程被注入的代理环境变量（经代理访问 GitHub 被拒，spec 04）。
+// 直连 session：绕开 main 进程被注入的代理环境变量（经代理访问 GitHub 被拒，impl-02）。
 let ohosDirectSession: Session | null = null;
 
 async function ensureOhosDirectSession() {
@@ -119,7 +119,7 @@ async function requestGithubResourceText(url: string): Promise<string> {
     }, OHOS_UPDATE_REQUEST_TIMEOUT_MS);
     timer.unref?.();
 
-    // net.request 仅支持单参 options 形式，双参会触发 TypeError（spec 04）。
+    // net.request 仅支持单参 options 形式，双参会触发 TypeError（impl-02）。
     request = net.request({
       url,
       session: directSession,

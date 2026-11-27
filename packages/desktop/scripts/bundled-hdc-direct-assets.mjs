@@ -1,5 +1,5 @@
 // 随包 hdc-direct：沙箱内 hdc server 起不来，设备操作由该库在 agent 进程内
-// 直连 hdcd（spec 11）。依赖完整性由 pnpm-lock 记录，这里只把已安装的
+// 直连 hdcd（impl-07）。依赖完整性由 pnpm-lock 记录，这里只把已安装的
 // node_modules/hdc-direct 复制进 glm；升级改 desktop 依赖 URL 的版本号。
 import { access, cp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";

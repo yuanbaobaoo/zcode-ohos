@@ -1,6 +1,6 @@
 // 模拟器检测与软件渲染降级的纯逻辑（profile 解析/判据/路径候选），fs 与
 // appendSwitch 在 desktop main 的 desktopOhosRenderCompatBootstrap.ts
-//（specs/ohos-port/implemented/06）。ArkTS DeviceProfileWriter 是 profile 的唯一写者。
+//（specs/ohos-port/impl/impl-05）。ArkTS DeviceProfileWriter 是 profile 的唯一写者。
 
 // ArkTS DeviceProfileWriter 在每次启动写入沙箱的设备画像（模拟器判定的唯一事实）。
 export interface OhosDeviceProfile {

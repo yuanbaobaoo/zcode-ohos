@@ -1,4 +1,4 @@
-# 01 构建与打包
+# impl-01 构建与打包
 
 > 状态：已实现 · 本文是三平台（macOS / Linux / Windows）构建、签名与装机的唯一说明
 
@@ -36,7 +36,7 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 改默认环境就改 `package.json` 的 `ohos:bundle` 脚本，而不是改构建脚本。
 
 `versionCode` 沿用 tag 时代的编码公式 `(major*10000 + minor*100 + patch) * 1000 + 500 + seq`
-（见 [04](./04-版本与更新.md)），所以约束不变：core 的 minor/patch ≤ 99、补丁序号 ≤ 499，
+（见 [impl-02](impl-02-版本发布与更新.md)），所以约束不变：core 的 minor/patch ≤ 99、补丁序号 ≤ 499，
 越界时构建脚本直接报错。`ohos.patch` 表示**当前已发版**的补丁序号；发版时先改这个字段再打 tag。
 开发模式只读不改，不会动 `package.json`。
 
@@ -228,11 +228,11 @@ locales、vulkan。获取入口是 `pnpm ohos:setup`（也可单独跑该脚本�
 两个坑要知道：
 
 - **Profile 和包名强绑定**。debug Profile 的 `bundle-info.bundle-name` 必须等于被打 product 的
-  bundleName。dev 包的包名是 product `dev` 派生的（`….zcode.dev`，见 [19](./19-开发包身份.md)）；
+  bundleName。dev 包的包名是 product `dev` 派生的（`….zcode.dev`，见 [impl-08](impl-08-开发包与数据根.md)）；
   `ohos:run` 缺签名时会自动调 devecocli 生成（已登录且有设备的前提下），只检查维护 `dev_*.p7b`。
   包名对不上时 `assembleHap` 停在 SignHap，报 **00303074**，只产出 `*-unsigned.hap`。
 - devecocli 读的是 `AppScope/app.json5` 的 bundleName，不认 product 级覆盖，所以生成 dev 签名前后
-  会临时改写再还原，规则见 [19](./19-开发包身份.md)。
+  会临时改写再还原，规则见 [impl-08](impl-08-开发包与数据根.md)。
 
 ### CI 用的工具链
 
@@ -308,7 +308,7 @@ hdc install -r packages/desktop/ohos/entry/build/default/outputs/default/zcode-d
 hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode"
 ```
 
-手动分步（开发身份，product=dev，产物名和目录都带 dev，身份表见 [19](./19-开发包身份.md)）：
+手动分步（开发身份，product=dev，产物名和目录都带 dev，身份表见 [impl-08](impl-08-开发包与数据根.md)）：
 
 ```bash
 cd packages/desktop/ohos && hvigorw assembleHap --mode module -p product=dev -p buildMode=debug --no-daemon

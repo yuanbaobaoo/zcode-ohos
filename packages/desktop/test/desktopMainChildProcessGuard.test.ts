@@ -8,11 +8,11 @@ const mainDir = join(testDir, "../src/main");
 const repoRoot = join(testDir, "../../..");
 
 // OHOS 的 Electron main 进程不能 child_process（libuv fork+exec 会同步终止应用，
-// spec 02）。新增调用点必须先做平台/功能门禁，再登记到这里并写明理由。
+// impl-03）。新增调用点必须先做平台/功能门禁，再登记到这里并写明理由。
 const ALLOWED_MAIN_FILES = new Map<string, string>([
   ["applicationIcons.ts", "仅 darwin/win32 locator 分支"],
   // 上游 v4.0.0 Linux 系统包更新的 sudo 探测：isLinuxSystemPackageUpdate 已加 isOhosRuntime 短路，
-  // 且要求 app.isPackaged（OHOS 恒 false）并在 AppImage 之外（spec 02/04）。
+  // 且要求 app.isPackaged（OHOS 恒 false）并在 AppImage 之外（impl-03/impl-02）。
   ["autoUpdater.ts", "isOhosRuntime 短路 + app.isPackaged 门禁，非 OHOS 更新通道"],
   ["chromeCredentialManager.ts", "Chrome 导入，desktopPlatform 未暴露"],
   ["chromeExecutableDiscovery.ts", "SUPPORTED_PLATFORMS 门禁"],
@@ -20,7 +20,7 @@ const ALLOWED_MAIN_FILES = new Map<string, string>([
   ["chromeProfileDiscovery.ts", "Chrome 导入，desktopPlatform 未暴露"],
   ["cuaSystemSettingsWindowWatcher.ts", "platform !== darwin 直接返回"],
   // 麦克风权限：macOS 仅 tccutil 重置路径调用；OHOS 未实现 platform.microphone，
-  // ensureMicrophoneAccess 对非 darwin/win32 直接返回 unsupported，调用不可达（spec 02）。
+  // ensureMicrophoneAccess 对非 darwin/win32 直接返回 unsupported，调用不可达（impl-03）。
   [
     "microphone-access/desktopMicrophoneAccess.ts",
     "仅 macOS/Windows 分支；OHOS 未暴露 microphone 能力",
@@ -29,9 +29,9 @@ const ALLOWED_MAIN_FILES = new Map<string, string>([
   ["desktopFinderOpenFolderWorkflow.ts", "platform !== darwin 直接返回"],
   ["desktopLinuxXdg.ts", "仅 Linux 集成调用"],
   // OHOS 终端中继：main 域托管系统 /usr/bin/zsh（isOhosRuntime 门控 + ohos-pty/spawn
-  // 消息驱动；host/native child 域看不到系统 shell，spec 02）。
+  // 消息驱动；host/native child 域看不到系统 shell，impl-03）。
   ["desktopTerminalPtyRelay.ts", "旧 OHOS 终端中继（已由 broker 替代，待删除）"],
-  // OHOS 终端 broker（spec 02 §9）：Main 只启动 CLT Node 普通子进程，zsh 由 broker 持有；
+  // OHOS 终端 broker（impl-03 §9）：Main 只启动 CLT Node 普通子进程，zsh 由 broker 持有；
   // 不再在 Main 域 spawn zsh。
   ["desktopOhosTerminalBroker.ts", "OHOS 终端 broker：Main spawn CLT Node，zsh 归 broker"],
   // 上游 v3.17.1 原生打开方式探测：spawn 仅在 darwin/win32/linux 分支内调用；

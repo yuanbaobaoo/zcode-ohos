@@ -1,4 +1,4 @@
-// OHOS：io_uring 被 seccomp 拒（syscall 425 → SIGSYS）。根治在构建期补丁（specs/ohos-port/implemented/03）；
+// OHOS：io_uring 被 seccomp 拒（syscall 425 → SIGSYS）。根治在构建期补丁（specs/ohos-port/impl/impl-04）；
 // 本进程不继承 main env，此保险带仅在 env 恰好可达时生效。
 if (isOhosRuntime()) {
   if (process.env.UV_USE_IO_URING === undefined) process.env.UV_USE_IO_URING = "0";
@@ -4086,7 +4086,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
       databaseStartup.coordinator.publish();
       return;
     }
-    // fork env 在 OHOS 传不进 appspawn host（spec 02），官方内置包资源根只能走 InitLocal
+    // fork env 在 OHOS 传不进 appspawn host（impl-03），官方内置包资源根只能走 InitLocal
     // 消息下发；落 process.env 后由 agent spawn env 透传给 CLI 进程内 Worker。
     if (msg.bundledResourceDir) {
       process.env.ZCODE_BUNDLED_RESOURCE_DIR = msg.bundledResourceDir;
@@ -4375,7 +4375,7 @@ parentPort.on("message", async (e: Electron.MessageEvent) => {
                       e.ports[1] as unknown as Parameters<typeof createOhosPtyRelayClient>[0],
                     )
                   : undefined,
-              // 系统凭据库只由 Main 访问，Host 经端口请求加解密（spec 16）。
+              // 系统凭据库只由 Main 访问，Host 经端口请求加解密（impl-04）。
               credentialCipherProvider: credentialCipherBridge.cipher,
               settingService,
               prepareLegacyAccountConnections,

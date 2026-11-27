@@ -1,5 +1,5 @@
 /*
- * OHOS 兼容渲染引导：模拟器 GPU 直通撑不住 Chromium EGL（黑屏，specs/ohos-port/implemented/06），
+ * OHOS 兼容渲染引导：模拟器 GPU 直通撑不住 Chromium EGL（黑屏，specs/ohos-port/impl/impl-05），
  * 检测到模拟器时切 ANGLE + SwiftShader。须在 app ready 前执行（index.ts 顶部求值）；
  * 判据缺失一律按真机处理，绝不误降级真机。
  */
@@ -16,7 +16,7 @@ import {
 import { readOhosDeviceProfileFromSandbox } from "./desktopOhosDeviceProfile.js";
 
 /**
- * 渲染兼容设置跟随数据根（spec 24）：dev 包写 `~/.zcode-dev/v2/setting.json`，
+ * 渲染兼容设置跟随数据根（impl-08）：dev 包写 `~/.zcode-dev/v2/setting.json`，
  * 若固定读 `{HOME}/.zcode` 会静默忽略 dev 包的三态设置。须在
  * desktopEarlyOhosEnvBootstrap / desktopEarlyDataBaseDirBootstrap 之后调用
  * （index.ts import 顺序保证），此时数据根已经确定。

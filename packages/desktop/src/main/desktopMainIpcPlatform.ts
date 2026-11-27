@@ -406,7 +406,7 @@ export function registerPlatformIpcHandlers(options: {
     openPathInFileManager(rawPath, options.logger),
   );
 
-  // OHOS 全盘文件权限（spec 08）：状态读自 ArkTS 桥文件；watch 推送给所有窗口，
+  // OHOS 全盘文件权限（impl-04）：状态读自 ArkTS 桥文件；watch 推送给所有窗口，
   // 用户从系统设置页返回后 ArkTS 重写桥文件即触发 renderer 刷新。「去开启」走请求
   // 文件（ArkTS 前台轮询消费），自定义 scheme 导航在 OHOS Electron 不通（真机实证）。
   ipcMain.handle(PlatformChannels.OhosFullDiskAccessStatus, () => readOhosFullDiskAccessStatus());
@@ -416,7 +416,7 @@ export function registerPlatformIpcHandlers(options: {
   if (isOhosRuntime()) {
     watchOhosFullDiskAccessGranted((granted) => {
       // 同步刷新 env 快照：早期引导注入的值在 ArkTS 首写桥文件前可能偏旧，
-      // 之后拉起的 host/agent 经 spawn env 拿到纠正值（spec 08）。
+      // 之后拉起的 host/agent 经 spawn env 拿到纠正值（impl-04）。
       process.env[ZCODE_OHOS_FULL_DISK_ACCESS_ENV_KEY] = granted ? "1" : "0";
       const status: OhosFullDiskAccessStatus = { supported: true, granted };
       for (const win of BrowserWindow.getAllWindows()) {
@@ -428,7 +428,7 @@ export function registerPlatformIpcHandlers(options: {
   }
 
 
-  // OHOS「辅助操作」(CONTROL_DEVICE) 权限（spec 13）：状态读自 ArkTS 桥 status.json，
+  // OHOS「辅助操作」(CONTROL_DEVICE) 权限（impl-06）：状态读自 ArkTS 桥 status.json，
   // watch 推送给所有窗口；「去开启」走请求文件（ArkTS 服务 1s tick 消费）。
   ipcMain.handle(PlatformChannels.OhosComputerControlStatus, () => readOhosComputerControlStatus());
   ipcMain.on(PlatformChannels.OhosComputerControlRequest, () => {

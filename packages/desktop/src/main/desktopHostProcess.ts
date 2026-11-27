@@ -281,7 +281,7 @@ export function spawnHostProcess(
   const hostId = randomUUID();
   // 系统库只由 Main 访问；路径在 fork 时绑定，Host 不能指定其他凭据目录。
   // 与 Host 凭据服务共用同一路径解析入口，保证 Main 绑定的 cipher 与 Host 读写的文件一致。
-  // OHOS 走系统资产库（spec 16）的 keyStore 注入；其余平台仍走系统钥匙串。
+  // OHOS 走系统资产库（impl-04）的 keyStore 注入；其余平台仍走系统钥匙串。
   const credentialCipher = createDesktopCredentialCipher(getCredentialsFilePath());
   const glmBinaryPath = resolveBundledGlmBinaryPath();
   const execArgv = [

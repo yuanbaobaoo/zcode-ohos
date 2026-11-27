@@ -22,7 +22,7 @@ export function readOhosDeviceProfileFromSandbox(): OhosDeviceProfile | undefine
   return undefined;
 }
 
-// 模拟器沙箱拒绝 main 域 spawn（spec 03、09 §12.6）；真机异步 spawn 可用，按此判据分派。
+// 模拟器沙箱拒绝 main 域 spawn（impl-04、impl-03）；真机异步 spawn 可用，按此判据分派。
 export function isOhosEmulatorRuntime(): boolean {
   const profile = readOhosDeviceProfileFromSandbox();
   return profile ? isOhosEmulatorProfile(profile) : false;

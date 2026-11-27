@@ -1,5 +1,5 @@
 /*
- * OHOS 沙箱文件桥原语（specs/ohos-port/implemented/15 M4）。
+ * OHOS 沙箱文件桥原语（specs/ohos-port/impl/impl-06）。
  *
  * 背景：窗口主题、全盘访问、辅助操作权限、Computer Use 截图四条链路各自手写了
  * `watch + 轮询 + 单飞行 + 清理`，超时/去重语义互不相同，新增第 5 条只能再复制一份。
@@ -10,7 +10,7 @@
  *   writeTextAtomic  原子写文本（请求文件这类"有即是请求"的信号）
  *   watchJsonValue   目录 watch + 值变化去重（跨进程 watch 事件不可靠，调用方仍需轮询兜底）
  *
- * 不改协议形态：仍是 el2 文件 + 轮询，不引入 socket/IPC（沙箱禁 UDS bind，spec 03）。
+ * 不改协议形态：仍是 el2 文件 + 轮询，不引入 socket/IPC（沙箱禁 UDS bind，impl-04）。
  */
 import {
   mkdirSync,

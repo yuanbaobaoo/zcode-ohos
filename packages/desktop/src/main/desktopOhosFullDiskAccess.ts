@@ -1,6 +1,6 @@
 /*
  * OHOS「访问全盘文件」授权状态桥（main 侧，读者）：EntryAbility 在窗口创建与
- * onForeground 时把 checkAccessToken 结果写入 haps 沙箱桥文件（spec 08），
+ * onForeground 时把 checkAccessToken 结果写入 haps 沙箱桥文件（impl-04），
  * 这里读取并经目录 watch 推送变更给 renderer。路径与桥原语见 ohos/paths.ts、ohos/fileBridge.ts。
  */
 
@@ -65,7 +65,7 @@ export function watchOhosFullDiskAccessGranted(
 /**
  * 写「去开启」请求文件（renderer 触发授权面板的通道）：iframe/window.open 自定义
  * scheme 在 OHOS Electron 均静默失败（真机实证，不进外部协议分发），改由 main 落
- * 请求文件、EntryAbility 前台轮询消费（spec 08）。
+ * 请求文件、EntryAbility 前台轮询消费（impl-04）。
  */
 export function writeOhosFullDiskAccessRequest(
   logger: { warn: (...args: unknown[]) => void } = console,

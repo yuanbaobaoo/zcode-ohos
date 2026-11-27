@@ -18,30 +18,30 @@ import { ComputerControlService } from 'cua';
 
 const TAG: string = 'EntryAbility';
 
-// 用户全盘访问只能检测状态 + 拉起系统面板，启动路径不主动弹窗；入口见 spec 08。
+// 用户全盘访问只能检测状态 + 拉起系统面板，启动路径不主动弹窗；入口见 impl-04。
 const FULL_DISK_PERMISSION: Permissions = 'ohos.permission.ACCESS_USER_FULL_DISK';
 const FULL_DISK_STATE_FILENAME: string = 'full-disk-access.json';
 // 「去开启」请求文件：iframe/window.open 自定义 scheme 在 OHOS Electron 静默失败
-// （真机实证，不进外部协议分发），改由 main 落此文件、本 ability 前台轮询消费（spec 08）。
+// （真机实证，不进外部协议分发），改由 main 落此文件、本 ability 前台轮询消费（impl-04）。
 const FULL_DISK_REQUEST_FILENAME: string = 'full-disk-access.request';
 // 前台轮询间隔：请求文件消费延迟上限，肉眼近似即时。
 const FULL_DISK_POLL_INTERVAL_MS: number = 1000;
 
-// main 进程写入的主题桥文件结构（desktopOhosWindowTheme.ts，spec 07）。
+// main 进程写入的主题桥文件结构（desktopOhosWindowTheme.ts，impl-05）。
 interface WindowThemeBridge {
   theme?: string;
 }
 
 const WINDOW_THEME_CLOSE_WRITE_EVENT: number = 0x8;
 
-// 授权状态桥文件结构：main 读取并 watch（spec 08）。ArkTS 要求对象字面量有显式类型。
+// 授权状态桥文件结构：main 读取并 watch（impl-04）。ArkTS 要求对象字面量有显式类型。
 interface FullDiskGrantState {
   granted: boolean;
   updatedAt: number;
 }
 
 
-// 启动时按应用主题声明系统栏深浅（读取 main 经沙箱桥写入的文件，spec 07）。
+// 启动时按应用主题声明系统栏深浅（读取 main 经沙箱桥写入的文件，impl-05）。
 function applyWindowThemeFromBridge(context: Context): void {
   try {
     const bridgePath = `${context.filesDir}/window-theme.json`;
@@ -79,10 +79,10 @@ export default class EntryAbility extends WebAbility {
     super.onCreate(want, launchParam);
     this.startWindowThemeWatcher();
     applyWindowThemeFromBridge(this.context);
-    // CUA 独立 Helper（spec 13）：桥/指针归 :cua 进程；主进程只负责启动和按需唤醒它。
+    // CUA 独立 Helper（impl-06）：桥/指针归 :cua 进程；主进程只负责启动和按需唤醒它。
     this.startCuaHelper();
     this.startCuaRequestWatcher();
-    // 自检钩子（spec 15 M3 排查）：`aa start ... --ps zcode.selftest capture|launch:<bundle>`。
+    // 自检钩子（impl-06 排查）：`aa start ... --ps zcode.selftest capture|launch:<bundle>`。
     // 无该参数时零副作用；有它时把"取屏 / 拉起"的每一步打到 hilog，供宿主侧免模型取证。
     this.runSelfTestIfRequested(want);
   }
@@ -194,7 +194,7 @@ export default class EntryAbility extends WebAbility {
 
   // Electron 的 will-quit 在 OHOS 不执行（关窗后进程由系统直接终结，process exit 钩子
   // 不跑，2026-11-06 实证）；任务通知归系统通知服务所有、不随进程消亡，滞留的顶部栏
-  // 图标点击还会复活应用。onDestroy 是系统保证的清理挂点（spec 02）。
+  // 图标点击还会复活应用。onDestroy 是系统保证的清理挂点（impl-03）。
   private async cancelAppNotificationsOnQuit(): Promise<void> {
     try {
       await notificationManager.cancelAll();
@@ -234,10 +234,10 @@ export default class EntryAbility extends WebAbility {
     windowStage.getMainWindow().then(async (): Promise<void> => {
       // v40 启动期 resizeAsync 会让 XComponent 黑屏，先停用；碰一碰注册需在主页加载后。
       this.refreshFullDiskGrantState();
-      // 状态栏托盘由 Electron Tray 统一提供（spec 02 §22）。ArkTS 侧再 addToStatusBar 会
+      // 状态栏托盘由 Electron Tray 统一提供（impl-03 §22）。ArkTS 侧再 addToStatusBar 会
       // 覆盖端口的 tray item：图标还在，但 Tray 的 click/context menu 永远收不到（真机实证）。
       // 关闭驻留、托盘菜单、点击恢复都走 main 的 createDesktopTray。
-      // 截屏权限状态（spec 15 M3+）：只在启动日志记录；缺权限时由首次截屏的 201 分支
+      // 截屏权限状态（impl-06）：只在启动日志记录；缺权限时由首次截屏的 201 分支
       // 打开系统设置（PC 上 requestPermissionsFromUser 会秒拒，真机实证）。
       ComputerControlService.getInstance().checkScreenCapturePermission();
     });

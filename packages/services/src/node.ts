@@ -2767,7 +2767,7 @@ export function createLocalServices(options: {
   const terminalService = createTerminalService({
     settingService,
     isCwdBlocked: (cwd) => worktreeRemovalGate.isRemoving(cwd),
-    // OHOS：pty 由 Main 创建并经端口转发，Host 禁止 forkpty（spec 02）。
+    // OHOS：pty 由 Main 创建并经端口转发，Host 禁止 forkpty（impl-03）。
     ptyTransport: options?.terminalPtyTransport,
   });
   const isLocalProjectHost =

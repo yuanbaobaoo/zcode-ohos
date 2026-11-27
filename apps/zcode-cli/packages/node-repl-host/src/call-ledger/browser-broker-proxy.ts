@@ -39,7 +39,7 @@ export interface NodeReplBrowserBrokerProxy {
   close(): Promise<void>;
 }
 
-// OHOS（spec 03/15）：真实 home 拦截 AF_UNIX 路径型 bind，socket 目录由 host 引导下发
+// OHOS（impl-04/impl-11）：真实 home 拦截 AF_UNIX 路径型 bind，socket 目录由 host 引导下发
 // （ZCODE_OHOS_SOCKET_DIR，el2 tmp），规则与 cua-broker / bootstrap 的 browser broker 一致。
 // 固定用 tmpdir() 时 bind 失败，但内核仍会拿到该 socketPath，浏览器控制只报
 // “连接套接字不存在”（真机实测：znr-* 在内核目录，znrb-* 一个都没有）。

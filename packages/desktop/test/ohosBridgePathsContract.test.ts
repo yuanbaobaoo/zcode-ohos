@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（M4）
+// spec：specs/ohos-port/impl/impl-11-平台适配治理与不变量.md（M4）
 // 同一批沙箱路径在 main / node_repl / ArkTS 三处各有一份表达，任何一处漂移都会在真机上
 // 表现成"桥文件写了但没人读"。这里用源码文本把三方钉在一起——ArkTS 不能 import TS，
 // node 侧又刻意不依赖 desktop 包，所以契约只能靠测试守。

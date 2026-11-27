@@ -1,4 +1,4 @@
-// 鸿蒙发版 tag 的解析、排序与 HAP versionCode 推导（specs/ohos-port/implemented/04-版本与更新.md）。
+// 鸿蒙发版 tag 的解析、排序与 HAP versionCode 推导（specs/ohos-port/impl/impl-02-版本发布与更新.md）。
 // 排序必须与发版时序一致：v3.14.3-dev → v3.14.3 → v3.14.3-ohos-fix2 → v3.14.3-ohos-patch1..N。
 
 export type OhosReleaseVersionKind = "base" | "dev" | "fix" | "patch";
@@ -193,7 +193,7 @@ function unescapeXmlEntities(value: string): string {
 
 /**
  * 解析 `releases.atom` 网页端点（无 API 限额）：取首个 entry 作为最新版本，
- * 不带更新日志正文。降级背景与 prerelease 语义差异见 specs/ohos-port/implemented/04。
+ * 不带更新日志正文。降级背景与 prerelease 语义差异见 specs/ohos-port/impl/impl-02。
  */
 export function parseOhosReleaseAtomFeed(xml: string): OhosGithubReleaseInfo | null {
   const entry = /<entry>([\s\S]*?)<\/entry>/.exec(xml);
@@ -222,7 +222,7 @@ export function parseOhosReleaseAtomFeed(xml: string): OhosGithubReleaseInfo | n
 /**
  * 解析 git smart-http refs 公告（`/info/refs?service=git-upload-pack`），取可解析的最大
  * tag。用于 GitCode 镜像版本探测（无限流，无 release 内容）；跳转地址仍指向 GitHub
- * release 页。端点选型依据见 specs/ohos-port/implemented/04。
+ * release 页。端点选型依据见 specs/ohos-port/impl/impl-02。
  */
 export function pickLatestOhosTagFromGitRefAdvertisement(
   body: string,

@@ -1,6 +1,6 @@
 /*
  * NAPI 绑定：用 HarmonyOS Asset Store（libasset_ndk.z.so）存取凭据主密钥。
- * Main 只经 Shared 的 CredentialKeyStore 调用；密钥经系统资产库加密，明文不落盘（spec 16）。
+ * Main 只经 Shared 的 CredentialKeyStore 调用；密钥经系统资产库加密，明文不落盘（impl-04）。
  */
 #include <node_api.h>
 #include <stdint.h>

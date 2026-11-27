@@ -42,7 +42,7 @@ import { getElectronAppPath, isElectronAppPackaged } from "./desktopElectronApp.
 import { isOhosRuntime } from "@zcode/shared";
 
 // 终端 shell（main 视图解析，exec 也发生在 main）：只用系统 zsh。随包 zsh 已移除——
-// 其副本被平台按“未签名来源 ELF”拦 exec（真机实证，spec 03），无法作为兜底。
+// 其副本被平台按“未签名来源 ELF”拦 exec（真机实证，impl-04），无法作为兜底。
 const OHOS_SYSTEM_ZSH = "/usr/bin/zsh";
 
 export function resolveOhosZshPath(): string | undefined {
@@ -56,7 +56,7 @@ export function resolveOhosZshPath(): string | undefined {
 }
 
 // 官方内置包资源根（packages/* 与 zcode.cjs 所在的 glm 目录）：CLI 进程内 Worker 的
-// 启发式定位不可靠，由 main 解析后经 HostInitMessage 显式下发（spec 02）。
+// 启发式定位不可靠，由 main 解析后经 HostInitMessage 显式下发（impl-03）。
 export function resolveBundledResourceDir(): string | undefined {
   const candidates = [
     // Electron 打包布局：{resourcesPath}/glm。
@@ -70,7 +70,7 @@ export function resolveBundledResourceDir(): string | undefined {
   ];
   for (const dir of candidates) {
     if (!dir) continue;
-    // HAP 打包过滤点文件，官方包清单以平铺副本（zcode-flat/plugin.json）随包（spec 02）。
+    // HAP 打包过滤点文件，官方包清单以平铺副本（zcode-flat/plugin.json）随包（impl-03）。
     const manifestPresent =
       existsSync(join(dir, "packages", "browser-use-plugin", ".zcode-plugin", "plugin.json")) ||
       existsSync(join(dir, "packages", "browser-use-plugin", "zcode-flat", "plugin.json"));
@@ -147,7 +147,7 @@ export type RemoteAssetDirs = Pick<
 };
 type LocalRuntimeEnv = Record<string, string | undefined>;
 
-// OHOS main 进程不能 child_process：libuv fork+exec 会同步终止应用 (spec 02)。
+// OHOS main 进程不能 child_process：libuv fork+exec 会同步终止应用 (impl-03)。
 // host/utility 不受此限；main 侧外部命令探测先过这里。
 function isMainProcessExternalCommandAllowed(): boolean {
   return !isOhosRuntime();

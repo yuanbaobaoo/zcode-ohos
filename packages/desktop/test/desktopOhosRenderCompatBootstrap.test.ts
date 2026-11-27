@@ -99,7 +99,7 @@ describe("applyEarlyOhosRenderCompatBootstrap", () => {
   });
 });
 
-describe("渲染兼容设置跟随数据根（spec 24）", () => {
+describe("渲染兼容设置跟随数据根（impl-08）", () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {

@@ -3,7 +3,7 @@
     bundleName: "io.github.yuanbaobaoo.zcode",
     vendor: "glm",
     // 版本占位符：bundle-ohos.mjs / dev-ohos.mjs 经 ohos-version.mjs 生成 app.json5
-    //（versionName 跟随发版 tag，versionCode 编码规则见 specs/ohos-port/implemented/04-版本与更新.md）
+    //（versionName 跟随发版 tag，versionCode 编码规则见 specs/ohos-port/impl/impl-02-版本发布与更新.md）
     versionCode: "__OHOS_VERSION_CODE__",
     versionName: "__OHOS_VERSION_NAME__",
     icon: "$media:app_icon",

@@ -5,7 +5,7 @@
 /*
  * 碰一碰投送接收（ArkTS 侧）：按 windowId 注册 harmonyShare 'dataReceive'，
  * 手机碰本应用窗口即把文件投进应用沙箱。只做搬运：成功后在批次目录写 manifest，
- * 由 Electron main 的 desktopOhosShareInbox 接管（specs/ohos-port/implemented/05）。
+ * 由 Electron main 的 desktopOhosShareInbox 接管（specs/ohos-port/impl/impl-09）。
  */
 
 import { harmonyShare, systemShare } from '@kit.ShareKit';

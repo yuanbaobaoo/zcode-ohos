@@ -24,7 +24,7 @@ export function createBundledMcpRuntimeConfig(input: {
   rootPath: string;
   timeoutMs?: number;
 }): McpServerConfig | undefined {
-  // OHOS 真机（spec 03）：bundle 树 ELF 无执行位，spawn process.execPath 必 EACCES；
+  // OHOS 真机（impl-04）：bundle 树 ELF 无执行位，spawn process.execPath 必 EACCES；
   // 探测到可执行 node（harmonybrew 等）时直接 `node server.js`，跳过 plugin-host 分派。
   // 直启分支不需要 plugin-host 前缀 args，因此不受 argv 缺失影响。
   const spawnCommand = resolveOhosSpawnableNodeExecPath(process.execPath);
@@ -92,7 +92,7 @@ export async function writeOfficialPluginRuntimeManifest(
     ) {
       throw new Error("Official plugin manifest has invalid MCP server args.");
     }
-    // OHOS 真机（spec 03）：同 createBundledMcpRuntimeConfig——exec process.execPath 必
+    // OHOS 真机（impl-04）：同 createBundledMcpRuntimeConfig——exec process.execPath 必
     // EACCES；探测到可执行 node 时直接 `node server.mjs`，跳过 plugin-host 分派。
     mcpServer.command = spawnCommand;
     // 文档插件使用 dist/server.mjs；统一覆盖成 dist/mcp/server.js 会导致启动失败。
@@ -161,7 +161,7 @@ export function candidateBaseDirs(): string[] {
   // 修复原因：Electron app-server 运行在 resources/glm/zcode.cjs，官方插件资源也随桌面包
   // stage 到同级 packages/*-plugin。候选目录必须优先看入口文件目录，避免生产态退回到
   // monorepo-only 的 __dirname 查找假设。
-  // OHOS 的 CLI 跑在 Host 进程内 Worker，argv/__dirname/cwd 都指不到 glm，由 Host 显式下发根目录（spec 02）。
+  // OHOS 的 CLI 跑在 Host 进程内 Worker，argv/__dirname/cwd 都指不到 glm，由 Host 显式下发根目录（impl-03）。
   return [
     process.env.ZCODE_BUNDLED_RESOURCE_DIR?.trim() || undefined,
     ...bundleBaseDirs(),

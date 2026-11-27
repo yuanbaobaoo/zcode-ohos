@@ -32,12 +32,12 @@ import { ensureOhosSocketDir, ensureOhosTmpDir } from "./ohosTmpDir.js";
 const logger = createServiceLogger("ohos-host-env");
 
 // 登录 shell 快照 v3 是唯一来源：main 采集落盘，main/host 双入口各自合并。
-// 无快照时保持引导 PATH，下次启动自愈（host 不继承 main env，spec 02）。
+// 无快照时保持引导 PATH，下次启动自愈（host 不继承 main env，impl-03）。
 
 const OHOS_USER_STORAGE_ROOT = "/storage/Users";
 
 // 采集登录 shell 的基线 PATH：与 HiShell 的 appspawn 基线一致，另补 `/bin` 覆盖
-// agent 视图（`/usr/bin` 空挂载，spec 03）。
+// agent 视图（`/usr/bin` 空挂载，impl-04）。
 export const OHOS_SHELL_BASE_PATH =
   "/usr/local/bin:/data/app/bin:/data/service/hnp/bin:/usr/bin:/bin:/vendor/bin";
 
@@ -65,7 +65,7 @@ export const SHELL_EXPORT_SKIP_KEYS = new Set([
   "SHELL",
   "ZCODE_HOME",
   "ZCODE_DATA_BASE_DIR",
-  // 开发包数据根与会话库（spec 24）：由引导按身份决定，用户 shell 同名变量不能覆盖。
+  // 开发包数据根与会话库（impl-08）：由引导按身份决定，用户 shell 同名变量不能覆盖。
   "ZCODE_DATA_ROOT_DIR",
   "ZCODE_SESSION_DB_PATH",
   "HDC_KEY_DIR",
@@ -103,7 +103,7 @@ const LEGACY_SSH_WRAPPER_BIN_DIR_SEGMENTS = [".zcode", "bin"] as const;
 
 function buildSshWrapperScript(realHome: string, tool: "ssh" | "scp"): string {
   // 候选顺序：系统路径 → 运行时 PATH（排除自身）。PATH 来自登录 shell 快照，
-  // 用户安装的 ssh 会自然出现在其中（spec 02）。
+  // 用户安装的 ssh 会自然出现在其中（impl-03）。
   const candidates = [`/usr/bin/${tool}`, `/bin/${tool}`];
   const selfBinDir = ohosSshWrapperBinDir(realHome);
   const configPath = join(realHome, ".ssh", "config");
@@ -113,7 +113,7 @@ function buildSshWrapperScript(realHome: string, tool: "ssh" | "scp"): string {
     "# /storage/Users 属主被虚拟化层固定为 20001006，ssh 读默认路径 config 会因",
     "# 「属主!=进程uid」直接退出（Bad owner or permissions，chmod 也救不了）；",
     "# -F 显式指向同一文件可跳过校验。HiShell 侧靠 rc alias 做同样的事，但",
-    "# alias 不随 env 继承，spawn 的子进程只有 wrapper 这一条路。详见 specs/ohos-port/implemented/02。",
+    "# alias 不随 env 继承，spawn 的子进程只有 wrapper 这一条路。详见 specs/ohos-port/impl/impl-03。",
     `for s in ${candidates.join(" ")}; do`,
     `  if [ -x "$s" ]; then exec "$s" -F ${configPath} "$@"; fi`,
     "done",
@@ -217,7 +217,7 @@ export function ensureOhosDevecocliLauncher(
 }
 
 /**
- * `hdc-direct` 启动器：应用自带的 TCP 直连客户端（spec 11）。
+ * `hdc-direct` 启动器：应用自带的 TCP 直连客户端（impl-07）。
  *
  * 只暴露 `hdc-direct`，不接管用户环境里的 `hdc`——用户可以用任意方式提供 hdc
  * （HiShell PATH、.zshrc、CLT、brew…），应用不猜、也不写死任何安装布局。
@@ -326,7 +326,7 @@ function ensureWrapperScript(path: string, content: string): boolean {
     }
     if (upToDate) return true; // 幂等：内容一致且可执行则不重写
     // 平台对已存在文件的 chmod 不可靠（实证 chmod 600 落成 660），权限不达标时
-    // 删除重建，让 open(2) 的 mode 参数在创建时生效（specs/ohos-port/implemented/03）。
+    // 删除重建，让 open(2) 的 mode 参数在创建时生效（specs/ohos-port/impl/impl-04）。
     try {
       unlinkSync(path);
     } catch {
@@ -388,7 +388,7 @@ function removeLegacySshWrappers(realHome: string): void {
 
 /**
  * 终端 shell 决策（OHOS）：main 落盘的 hint 是唯一来源——只有 main 视图能验证系统
- * zsh 可执行，终端 shell 也在 main 域启动（specs/ohos-port/implemented/02）。返回 null 走通用候选链。
+ * zsh 可执行，终端 shell 也在 main 域启动（specs/ohos-port/impl/impl-03）。返回 null 走通用候选链。
  */
 export function resolveOhosTerminalShell(): string | null {
   if (!isOhosRuntime()) return null;
@@ -418,7 +418,7 @@ export function applyOhosUserShellEnvToProcessEnv(
   const hasSnapshotPath = snapshotApplied.includes("PATH");
 
   // ssh/scp wrapper 前置：平台属主校验坑 + 子进程视图差异的正解（02）。
-  // hdc-direct 放在同一桥目录（已在登录 shell PATH 上），不接管用户的 hdc（spec 11）。
+  // hdc-direct 放在同一桥目录（已在登录 shell PATH 上），不接管用户的 hdc（impl-07）。
   const sshWrapperBinDir = ensureOhosSshWrappers(realHome);
   const hdcBinDir = ensureOhosHdcDirectLauncher(realHome);
   if (hdcBinDir) {
@@ -459,7 +459,7 @@ export function applyOhosUserShellEnvToProcessEnv(
  */
 /**
  * 把 `param get persist.hdc.port` 的输出转成 `ZCODE_HDC_TARGET`。
- * 非法值、空值与读取异常一律返回 undefined —— 注入失败不能阻断 host 启动（spec 11）。
+ * 非法值、空值与读取异常一律返回 undefined —— 注入失败不能阻断 host 启动（impl-07）。
  */
 export function resolveOhosHdcTarget(readPort: () => string): string | undefined {
   try {
@@ -474,7 +474,7 @@ export function resolveOhosHdcTarget(readPort: () => string): string | undefined
 /**
  * devecocli 只认 `COMMAND_LINE_TOOL_PATH`，不吃 `DEVECO_CLI_CLT_PATH`；而用户环境
  * 通常只配后者。这里补一个别名（显式值优先，不覆盖），让外置工具按正常流程找到
- * 真实 CLT，不依赖任何 shim（spec 11）。
+ * 真实 CLT，不依赖任何 shim（impl-07）。
  */
 export function resolveCommandLineToolPath(env: NodeJS.ProcessEnv): string | undefined {
   const explicit = env.COMMAND_LINE_TOOL_PATH?.trim();
@@ -484,14 +484,14 @@ export function resolveCommandLineToolPath(env: NodeJS.ProcessEnv): string | und
 
 export function bootstrapOhosHostUserShellEnv(): void {
   if (!isOhosRuntime()) return;
-  // 平台身份权威信号（spec 15）：MCP 子进程为绕开 bundle noexec 改由用户环境 node 启动，
+  // 平台身份权威信号（impl-11）：MCP 子进程为绕开 bundle noexec 改由用户环境 node 启动，
   // 其 process.platform 报 "linux"。身份改由本标记跨解释器继承（agent / MCP 子进程 / Bash）。
   // ??= 让显式值优先，便于本地排查与测试。
   process.env[ZCODE_OHOS_RUNTIME_ENV_KEY] ??= "1";
-  // TMPDIR 只作用于 host（agent）与继承它的终端；平台 /tmp 可写但跨进程共享、不随应用清理（spec 02/03）。
+  // TMPDIR 只作用于 host（agent）与继承它的终端；平台 /tmp 可写但跨进程共享、不随应用清理（impl-03/impl-04）。
   const realHome = resolveOhosRealHome();
   const tmpDir = realHome ? ensureOhosTmpDir(realHome) : undefined;
-  // 开发包数据根（spec 24）：host 不继承 main env，按包内标记自设；TMPDIR 建得出来即真实 home 可写。
+  // 开发包数据根（impl-08）：host 不继承 main env，按包内标记自设；TMPDIR 建得出来即真实 home 可写。
   const devRoot = applyOhosDevDataRootEnv(tmpDir && realHome ? realHome : OHOS_SANDBOX_FILES);
   if (devRoot) logger.info(undefined, `dev data root=${devRoot}`);
   applyOhosUserShellEnvToProcessEnv((message) => {
@@ -501,7 +501,7 @@ export function bootstrapOhosHostUserShellEnv(): void {
     process.env.TMPDIR = tmpDir;
     logger.info(undefined, `TMPDIR=${tmpDir}`);
   }
-  // 设备通道（spec 11）：`hdc` 由桥目录启动器转发到官方 CLI（见 apply 阶段），
+  // 设备通道（impl-07）：`hdc` 由桥目录启动器转发到官方 CLI（见 apply 阶段），
   // 这里把本机 hdcd 端口解析成 ZCODE_HDC_TARGET 供 skill / Agent 直接使用。
   const commandLineToolPath = resolveCommandLineToolPath(process.env);
   if (commandLineToolPath) {
@@ -530,7 +530,7 @@ export function bootstrapOhosHostUserShellEnv(): void {
   if (socketDir) {
     process.env.ZCODE_OHOS_SOCKET_DIR = socketDir;
   }
-  // Computer Use 运行时门（spec 15）：node-repl server 以 ZCODE_OHOS_CUA_RUNTIME 是否存在
+  // Computer Use 运行时门（impl-11）：node-repl server 以 ZCODE_OHOS_CUA_RUNTIME 是否存在
   // 决定要不要建 runtime。不能沿用 ZCODE_CUA_PERMISSION_BROKER_SOCKET —— 那个键在
   // buildMcpStdioEnv → sanitizeZCodeRuntimeEnv 被剔除（confused-deputy 防护），只会定向
   // 回注给名为 zcode-cua 的 server；OHOS 的 runtime 住在 node_repl 里，永远拿不到它。
@@ -539,7 +539,7 @@ export function bootstrapOhosHostUserShellEnv(): void {
     process.env[ZCODE_OHOS_CUA_RUNTIME_ENV_KEY] ??= "1";
   }
   // shebang 改写 shim：本进程自身无法受益（LD_PRELOAD 需启动时注入），但 agent 的
-  // Bash 子进程与后续 MCP/插件子进程经 env 继承生效（spec 03）。
+  // Bash 子进程与后续 MCP/插件子进程经 env 继承生效（impl-04）。
   if (applyOhosExecShimToProcessEnv()) {
     logger.info(undefined, "exec shim preloaded");
   }

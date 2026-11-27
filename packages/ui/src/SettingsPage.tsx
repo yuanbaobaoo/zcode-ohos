@@ -993,7 +993,7 @@ export function SettingsPage({
     };
   }, [services.settingService]);
 
-  // OHOS 全盘文件权限（spec 08）：查询 + 订阅桥文件变更推送（共享 hook）。
+  // OHOS 全盘文件权限（impl-04）：查询 + 订阅桥文件变更推送（共享 hook）。
 
   useEffect(() => {
     if (!sharedSettings) {
@@ -1351,7 +1351,7 @@ export function SettingsPage({
     },
     [services.settingService, intl],
   );
-  // OHOS 全盘文件权限（spec 08）：拉起系统授权面板；不做乐观翻转，状态以桥文件推送为准。
+  // OHOS 全盘文件权限（impl-04）：拉起系统授权面板；不做乐观翻转，状态以桥文件推送为准。
   const handleEmbeddedBrowserAllowInsecureCertificatesChange = useCallback(
     async (enabled: boolean) => {
       await runSettingsActionAsync({

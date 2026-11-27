@@ -82,7 +82,7 @@ function resolveCommitId() {
 /**
  * @param {{ohosReleaseVersion?: string | null}} overrides
  *   OHOS 发版 tag（如 v4.0.0-ohos-patch4），由 bundle-ohos 从 package.json 派生后经
- *   `--ohos-release-version` 传入；dev 构建不传，运行时更新检查随 null 禁用（spec 04）。
+ *   `--ohos-release-version` 传入；dev 构建不传，运行时更新检查随 null 禁用（impl-02）。
  */
 export function collectBuildMetadata(overrides = {}) {
   const rootPackageJson = readJson(resolve(workspaceDir, "package.json"));
@@ -99,7 +99,7 @@ export function collectBuildMetadata(overrides = {}) {
       "electron-builder",
       desktopPackageJson.devDependencies?.["electron-builder"],
     ),
-    // 鸿蒙更新检查的客户端版本基准（specs/ohos-port/implemented/04-版本与更新.md）。桌面平台不消费该字段；
+    // 鸿蒙更新检查的客户端版本基准（specs/ohos-port/impl/impl-02-版本发布与更新.md）。桌面平台不消费该字段；
     // 历史上这里读 git tag，导致不在 tag 上构建的正式包拿到 null。
     ohosReleaseVersion: overrides.ohosReleaseVersion?.trim() || null,
   };

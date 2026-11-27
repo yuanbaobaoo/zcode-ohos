@@ -79,7 +79,7 @@ export function formatZCodeUtilityProcessName(name?: string, type = "utility"): 
   return joinZCodeProcessName(type, name);
 }
 
-// 鸿蒙 Electron 上 process.title 的 setter 会 SIGSEGV（见 spec 03），统一走本入口跳过。
+// 鸿蒙 Electron 上 process.title 的 setter 会 SIGSEGV（见 impl-04），统一走本入口跳过。
 export function assignProcessTitle(title: string): void {
   if (isOhosRuntime()) {
     return;

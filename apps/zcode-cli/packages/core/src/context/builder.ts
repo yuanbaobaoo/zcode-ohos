@@ -167,7 +167,7 @@ export class ContextBuilder {
         }
       }
 
-      // OHOS 设备调试已改为内置 skill + hdc CLI（spec 11），不再注入工具提示段。
+      // OHOS 设备调试已改为内置 skill + hdc CLI（impl-07），不再注入工具提示段。
       sections.push(...environmentSections);
 
       // Context Management

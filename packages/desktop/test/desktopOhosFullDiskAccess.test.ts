@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/implemented/08-文件与目录权限.md —— 桥文件解析容错
+// spec：specs/ohos-port/impl/impl-04-权限文件与凭据.md —— 桥文件解析容错
 import { describe, expect, it } from "vitest";
 import { parseOhosFullDiskAccessState } from "../src/main/desktopOhosFullDiskAccess.js";
 

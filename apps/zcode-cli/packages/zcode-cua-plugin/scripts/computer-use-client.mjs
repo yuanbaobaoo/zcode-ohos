@@ -1144,7 +1144,7 @@ export async function setupComputerUseRuntime({ globals }) {
   const computer = Object.create(null);
   Object.defineProperty(computer, "target", {
     enumerable: true,
-    // OHOS 走鸿蒙键位/语义提示（spec 13 D7）：target 名与平台分支一一对应。
+    // OHOS 走鸿蒙键位/语义提示（impl-06 D7）：target 名与平台分支一一对应。
     value:
       platform === "darwin"
         ? "mac"

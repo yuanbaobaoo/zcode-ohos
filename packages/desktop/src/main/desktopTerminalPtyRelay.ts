@@ -54,7 +54,7 @@ class MainPipeShellSession implements IPty {
     return this.child.pid ?? -1;
   }
 
-  // 无 tty 就没有内核 ONLCR：输出的 \n 补 \r（spec 02）。
+  // 无 tty 就没有内核 ONLCR：输出的 \n 补 \r（impl-03）。
   #normalizeOutput(chunk: string): string {
     let output = "";
     for (const char of chunk) {
@@ -176,8 +176,8 @@ function echoTransform(chunk: string): { echo: string; toShell: string } {
 export function shouldAttachTerminalPtyRelay(): boolean {
   if (!isOhosRuntime()) return false;
   // 模拟器沙箱拒绝应用进程 fork+exec：main 域 spawn 会 SIGABRT 击杀整个应用
-  // （specs/ohos-port/implemented/03、09 §12.6）。模拟器上不挂中继，终端由 host 走 node-pty 失败但
-  // 应用存活；真机异步 spawn 可用，继续由 main 托管系统 zsh（spec 02）。
+  // （specs/ohos-port/impl/impl-04、impl-03）。模拟器上不挂中继，终端由 host 走 node-pty 失败但
+  // 应用存活；真机异步 spawn 可用，继续由 main 托管系统 zsh（impl-03）。
   return !isOhosEmulatorRuntime();
 }
 
@@ -223,7 +223,7 @@ export function attachTerminalPtyRelay(
         };
 
         // 终端 shell 由 main 域托管：系统 zsh 只在该域可见，登录 shell 快照也在
-        // 同域采集（spec 02）。
+        // 同域采集（impl-03）。
         try {
           const session = await spawnMainProcessShell({
             shell: message.shell,

@@ -59,7 +59,7 @@ export function resolveComputerUseAvailability({
   if (!isDesktop) return { kind: "web", supported: false };
   if (isMacDesktop) return { kind: "local-macos", supported: true };
   if (isWindowsDesktop) return { kind: "local-windows", supported: true };
-  // OHOS 本机由 ArkTS 执行端提供（CONTROL_DEVICE + inputEventClient，spec 13）。
+  // OHOS 本机由 ArkTS 执行端提供（CONTROL_DEVICE + inputEventClient，impl-06）。
   if (isOhosDesktop) return { kind: "local-ohos", supported: true };
   return { kind: "local-linux", supported: false };
 }
@@ -78,11 +78,11 @@ export function isComputerUseUnavailableNonWeb(availability: ComputerUseAvailabi
 }
 
 /**
- * OHOS「辅助操作」(CONTROL_DEVICE) 是否已确认授权（spec 13）。status 缺失/不支持均视为
+ * OHOS「辅助操作」(CONTROL_DEVICE) 是否已确认授权（impl-06）。status 缺失/不支持均视为
  * 未确认（fail-closed）：设置页门控据此锁「启用」方向，授权回流后解锁——锁错的代价只是
  * 多点一次授权引导，漏锁的代价是绕过授权直接启用插件。
  */
-// 聚合门禁：辅助操作 / 截屏两个权限全部授予才放行（spec 15）。
+// 聚合门禁：辅助操作 / 截屏两个权限全部授予才放行（impl-11）。
 // 旧版 ArkTS 只回传 granted 时按该字段判断（升级期兼容），新版本以 permissions 为准。
 export function isOhosComputerControlPermissionGranted(
   status: OhosComputerControlStatus | undefined,
@@ -98,7 +98,7 @@ export function isOhosComputerControlPermissionGranted(
 export type OhosMissingPermission = "controlDevice" | "screenCapture";
 
 /**
- * 权限丢失后是否需要把「电脑控制」插件关掉（spec 15 聚合门禁）：
+ * 权限丢失后是否需要把「电脑控制」插件关掉（impl-11 聚合门禁）：
  * 两权限缺一 且 插件仍启用 且 没有正在切换 —— 才回收；toggling 中不抢用户的操作。
  * 未支持/未回流（supported=false）不判断，避免桥异常时误关。
  */

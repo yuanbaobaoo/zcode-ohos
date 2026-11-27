@@ -47,7 +47,7 @@ describe("resolveComputerUseAvailability", () => {
     const web = resolveComputerUseAvailability({});
     expect(web).toEqual({ kind: "web", supported: false });
     expect(isComputerUseUnavailableNonWeb(web)).toBe(false);
-    // OHOS 由随包 ArkTS 执行端支持（spec 13），不再走不可用提示；Linux 本机才是。
+    // OHOS 由随包 ArkTS 执行端支持（impl-06），不再走不可用提示；Linux 本机才是。
     expect(
       isComputerUseUnavailableNonWeb(
         resolveComputerUseAvailability({ isDesktop: true, isOhosDesktop: true }),
@@ -60,7 +60,7 @@ describe("resolveComputerUseAvailability", () => {
 });
 
 describe("isOhosComputerControlPermissionGranted", () => {
-  it("only a positively granted status unlocks the toggle (fail-closed, spec 13)", () => {
+  it("only a positively granted status unlocks the toggle (fail-closed, impl-06)", () => {
     expect(isOhosComputerControlPermissionGranted({ supported: true, granted: true })).toBe(true);
     // 状态缺失/不支持/未授权都视为未确认：乐观 setEnabled 下漏拦一次就会翻转滑块。
     expect(isOhosComputerControlPermissionGranted({ supported: true, granted: false })).toBe(false);

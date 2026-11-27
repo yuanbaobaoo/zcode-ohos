@@ -1,6 +1,6 @@
 import type { DockerContainerInfo, IPlatformService, RemoteTarget } from "@zcode/shared";
 
-/** OHOS 没有 docker CLI/daemon；UI 保留入口，但选中后只提示不支持 (spec 02)。 */
+/** OHOS 没有 docker CLI/daemon；UI 保留入口，但选中后只提示不支持 (impl-03)。 */
 export function isDockerConnectionUnsupportedOnOhos(input: {
   kind: RemoteTarget["kind"];
   isOhos: boolean;

@@ -2,7 +2,7 @@ import { useZCodeIntl } from "@/i18n/IntlProvider.js";
 import { Button } from "@/components/ui/button.js";
 import type { OhosFullDiskAccessStatus } from "@zcode/shared";
 
-/** 职业引导第 4 步「鸿蒙系统」（spec 08）：全盘权限说明 + 实时状态 + 跳转开启。 */
+/** 职业引导第 4 步「鸿蒙系统」（impl-04）：全盘权限说明 + 实时状态 + 跳转开启。 */
 export function OnboardingOsPermissionStep(props: {
   status: OhosFullDiskAccessStatus | undefined;
   saving: boolean;

@@ -1,5 +1,5 @@
 /**
- * OHOS「辅助操作」(CONTROL_DEVICE) 授权状态的进程内共享缓存（spec 13）。
+ * OHOS「辅助操作」(CONTROL_DEVICE) 授权状态的进程内共享缓存（impl-06）。
  *
  * App 挂载即幂等 ensure（初始查询 + 订阅 main 的 watch 推送），设置页打开时读到热值，
  * 不出现 fail-closed 的灰显窗口；ArkTS 1s 轮询 → status.json → main watch 的推送链持续

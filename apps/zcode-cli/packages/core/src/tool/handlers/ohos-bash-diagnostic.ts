@@ -2,7 +2,7 @@ import type { ModelMessageContent } from "@zcode/contracts";
 import { isOhosRuntime } from "@zcode/shared";
 import { formatBashModelContent } from "./bash-model-content.js";
 
-// agent 所在命名空间的 /usr/bin 是空挂载（spec 03），`#!/usr/bin/env …` 脚本会以
+// agent 所在命名空间的 /usr/bin 是空挂载（impl-04），`#!/usr/bin/env …` 脚本会以
 // "bad interpreter" 失败；这里只补一行可执行的替代方式，不改写命令、不重试。
 // OHOS 的管道执行会把 stderr 并进 stdout（真机实证 exit=126 时 stderr 为空），
 // 判定必须同时看两路。

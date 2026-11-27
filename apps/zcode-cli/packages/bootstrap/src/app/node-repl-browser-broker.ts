@@ -91,7 +91,7 @@ export function injectNodeReplBrowserBroker(
 function createSocketPath(platform: NodeJS.Platform | string): string {
   const id = randomUUID();
   if (platform === "win32") return `\\\\.\\pipe\\zcode-node-repl-${id}`;
-  // OHOS 真实 home 拦截 AF_UNIX 路径型 bind（spec 03）：socket 目录由 host 引导下发，
+  // OHOS 真实 home 拦截 AF_UNIX 路径型 bind（impl-04）：socket 目录由 host 引导下发，
   // 路径不跟随 TMPDIR。
   const socketDir = process.env.ZCODE_OHOS_SOCKET_DIR;
   if (isOhosRuntime(platform) && socketDir) {

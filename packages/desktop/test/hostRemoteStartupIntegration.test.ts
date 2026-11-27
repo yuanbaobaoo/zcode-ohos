@@ -212,7 +212,7 @@ describe("Window Host 的 Source 重连与数据库启动整合", () => {
       ).toBe(true);
     }
 
-    // OHOS 接缝（specs/ohos-port/implemented/02）：agent spawn cwd 回退、官方插件资源根经
+    // OHOS 接缝（specs/ohos-port/impl/impl-03）：agent spawn cwd 回退、官方插件资源根经
     // InitLocal 消息下发（fork env 传不进 appspawn host）、浏览器后端身份透传。
     expect(blockText).toContain("msg.agentSpawnFallbackCwd ?? resolveDefaultSpawnCwd()");
     expect(blockText).toContain("process.env.ZCODE_BUNDLED_RESOURCE_DIR = msg.bundledResourceDir");

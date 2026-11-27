@@ -1,26 +1,26 @@
-// OHOS Computer Use producer（spec 13）：闭源 Helper 的鸿蒙等价物。
+// OHOS Computer Use producer（impl-06）：闭源 Helper 的鸿蒙等价物。
 // 语义全部收在本文件——14 工具映射、op 编排、键表；ArkTS 侧（entry/computerControl）
-// 只按白名单解释 op 列表。桥协议与时序见 specs/ohos-port/implemented/13 D2。
+// 只按白名单解释 op 列表。桥协议与时序见 specs/ohos-port/impl/impl-06 D2。
 import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 // host/agent 进程视角的桥目录；ArkTS 侧为 context.filesDir/computer-control（同一文件，
-// spec 07 双视图先例）。
+// impl-05 双视图先例）。
 export const OHOS_COMPUTER_CONTROL_BRIDGE_DIR =
   "/data/storage/el2/base/haps/zcode/files/computer-control";
 
 const TOKEN_FILE = "token.json";
 const STATUS_FILE = "status.json";
-// 截图子通道（main 进程 desktopCapturer 拥有，spec 13）：req/res/shot 三类文件。
+// 截图子通道（main 进程 desktopCapturer 拥有，impl-06）：req/res/shot 三类文件。
 const CMD_PREFIX = "cmd-";
 const ACK_PREFIX = "ack-";
 const DEFAULT_BRIDGE_TIMEOUT_MS = 10_000;
 const POLL_INTERVAL_MS = 25;
-// op 数量与文本长度上限：桥命令面保持有界（spec 13 D6）。
+// op 数量与文本长度上限：桥命令面保持有界（impl-06 D6）。
 const MAX_OPS_PER_COMMAND = 500;
 const MAX_TEXT_LENGTH = 5000;
-// 滚轮一页折算的轴步数（inputEventClient 轴单位未在文档中定义，真机校准值，spec 13 D4）。
+// 滚轮一页折算的轴步数（inputEventClient 轴单位未在文档中定义，真机校准值，impl-06 D4）。
 const WHEEL_NOTCHES_PER_PAGE = 3;
 
 // 截图通道的会话级状态缓存：request_access 报告用。
@@ -60,7 +60,7 @@ const CURATED_APPS = [
   { name: "Calculator", bundle_id: "com.huawei.hmos.calculator" },
 ];
 
-// 显示名别名 → bundle：模型常按“默认浏览器/browser”这类名字要应用（spec 13 P0）。
+// 显示名别名 → bundle：模型常按“默认浏览器/browser”这类名字要应用（impl-06 P0）。
 const APP_ALIASES = new Map(
   [
     ["default browser", "com.huawei.hmos.browser"],
@@ -87,7 +87,7 @@ function isOhosPlatform(platform = process.platform) {
   return platform === "ohos" || platform === "openharmony" || platform === "harmonyos";
 }
 
-// 平台身份（spec 15）：显式信号 ∨ 平台名。ZCODE_OHOS_RUNTIME=1 由 host 引导注入、随 env
+// 平台身份（impl-11）：显式信号 ∨ 平台名。ZCODE_OHOS_RUNTIME=1 由 host 引导注入、随 env
 // 继承到 MCP 子进程——子进程即便改由用户环境 node 启动（platform 报 linux）仍自证是鸿蒙。
 export function isOhosIdentity(platform = process.platform) {
   return process.env?.ZCODE_OHOS_RUNTIME?.trim() === "1" || isOhosPlatform(platform);
@@ -170,7 +170,7 @@ async function callBridge(bridgeDir, type, args = {}, options = {}) {
         );
       }
     }
-    // 注入类动作可能已发出：交给上层以 action_sent 语义报 TIMEOUT（spec 13 D2 不自动重试）。
+    // 注入类动作可能已发出：交给上层以 action_sent 语义报 TIMEOUT（impl-06 D2 不自动重试）。
     throw new BridgeCommandError(`Computer Use bridge timed out after ${timeoutMs}ms`, "timeout");
   } finally {
     rmSync(cmdPath, { force: true });
@@ -178,9 +178,9 @@ async function callBridge(bridgeDir, type, args = {}, options = {}) {
   }
 }
 
-// 截图（spec 15 M3+）：唯一路径是 ArkTS 的公开截屏 API（@ohos.screenshot.capture）。
+// 截图（impl-06）：唯一路径是 ArkTS 的公开截屏 API（@ohos.screenshot.capture）。
 // 历史上的 native desktopCapturer / hdcd 回退已删除 —— 本厂商端口 AVScreenCapture 被系统拒绝，
-// hdcd 又要求开发者模式，两者都不是产品路径（真机实证，见 specs/ohos-port/implemented/13）。
+// hdcd 又要求开发者模式，两者都不是产品路径（真机实证，见 specs/ohos-port/impl/impl-06）。
 // 失败时如实报 unavailable，由设置页引导用户授权。
 async function captureScreenshot(bridgeDir, timeoutMs, displayId = 0) {
   try {
@@ -391,7 +391,7 @@ function actionSentOf(error) {
 
 // ————————————————————————— 工具实现 —————————————————————————
 
-// 应用模型（spec 15）：list_apps 读设备真实安装列表，get_app_state(appRef) 负责拉起。
+// 应用模型（impl-06）：list_apps 读设备真实安装列表，get_app_state(appRef) 负责拉起。
 // 上游把"启动/激活"并进了 get_app_state 的透明拉起（computer-use-client 头注），所以这里
 // 不新增第 15 个工具，只补 ArkTS 侧的 list_apps / launch 两个 op。
 
@@ -453,7 +453,7 @@ function wheelOps(direction, amount) {
   const notches = Math.round(pages * WHEEL_NOTCHES_PER_PAGE);
   if (notches === 0) return [];
   const axis = direction === "left" || direction === "right" ? "horizontal" : "vertical";
-  // 轴值方向：垂直向下为正、水平向右为正（真机校准点，spec 13 实施记录）。
+  // 轴值方向：垂直向下为正、水平向右为正（真机校准点，impl-06 实施记录）。
   const sign = direction === "up" || direction === "left" ? -1 : 1;
   return [{ op: "wheel", axis, value: sign * notches }];
 }
@@ -534,7 +534,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
   switch (toolName) {
     case "request_access": {
       const status = readJsonFile(join(bridgeDir, STATUS_FILE)) ?? {};
-      // 上游状态报告映射（spec 13 D4）：accessibility↔CONTROL_DEVICE，screen_recording↔capture。
+      // 上游状态报告映射（impl-06 D4）：accessibility↔CONTROL_DEVICE，screen_recording↔capture。
       const accessibility =
         status.permission === "granted"
           ? "granted"
@@ -606,7 +606,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
             : "window layout unavailable; use full-display coordinates",
       });
     }
-    // 录屏（spec 15 M4）：帧流录制，桥命令由 ArkTS 连续调用截屏 API 实现。
+    // 录屏（impl-06）：帧流录制，桥命令由 ArkTS 连续调用截屏 API 实现。
     // 上游工具集若不暴露这两个名字，也仍可由应用侧直接经桥调用。
     case "record_start": {
       return okResult(await callBridge(bridgeDir, "record_start", args, { timeoutMs }));
@@ -620,7 +620,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       let app = pseudoApp();
       let launched;
       if (appRef && appRef.bundle_id !== "ohos.desktop") {
-        // 真屏模式（spec 13）：直接在 display 0 拉起；虚拟屏已下线。
+        // 真屏模式（impl-06）：直接在 display 0 拉起；虚拟屏已下线。
         launched = await launchApp(bridgeDir, timeoutMs, appRef);
         app = {
           name: appRef.name ?? appRef.bundle_id,
@@ -791,7 +791,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       if (text.length === 0 || text.length > MAX_TEXT_LENGTH) {
         throw invalidRequest(`paste text must be 1..${MAX_TEXT_LENGTH} characters`);
       }
-      // 剪贴板会被覆盖：工具描述已明示（spec 13 D6）。ArkTS 侧优先发 KEYCODE_PASTE，
+      // 剪贴板会被覆盖：工具描述已明示（impl-06 D6）。ArkTS 侧优先发 KEYCODE_PASTE，
       // 失败才退回 Ctrl+V（IME 可能吞组合键）；结果仍带核查指引。
       await execOps(bridgeDir, [{ op: "paste", text }], timeoutMs);
       return okResult({

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 构建期禁用 libelectron.so 的 io_uring（seccomp 拒 syscall 425）；动态锚定细节见 spec 02。
+// 构建期禁用 libelectron.so 的 io_uring（seccomp 拒 syscall 425）；动态锚定细节见 impl-03。
 // 纯 Node、幂等。用法：node ohos-patch-libelectron.mjs [libelectron.so]。
 
 import { readFileSync, writeFileSync } from "node:fs";

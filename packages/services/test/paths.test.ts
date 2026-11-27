@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { test, expect } from "vitest";
 import { getDataBaseDir, getZCodeDataRootDir } from "../src/paths.js";
 
-test("ZCODE_DATA_ROOT_DIR 绝对路径覆盖数据根（开发包，spec 24）", () => {
+test("ZCODE_DATA_ROOT_DIR 绝对路径覆盖数据根（开发包，impl-08）", () => {
   const saved = process.env.ZCODE_DATA_ROOT_DIR;
   try {
     process.env.ZCODE_DATA_ROOT_DIR = "/storage/Users/currentUser/.zcode-dev";

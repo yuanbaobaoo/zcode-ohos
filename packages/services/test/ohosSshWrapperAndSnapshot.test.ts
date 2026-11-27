@@ -45,7 +45,7 @@ test("ensureOhosHdcDirectLauncher: 无 ssh 配置也生成 hdc-direct 启动器"
     const launcher = join(binDir as string, "hdc-direct");
     assert.equal(existsSync(launcher), true);
     const content = readFileSync(launcher, "utf8");
-    // 只暴露随包 hdc-direct；不接管用户的 hdc、不硬编码 CLT 路径（spec 11）
+    // 只暴露随包 hdc-direct；不接管用户的 hdc、不硬编码 CLT 路径（impl-07）
     assert.match(content, /node-runtime\/hdc-direct\/dist\/src\/cli\.js/u);
     assert.match(content, /HDC_KEY_DIR=/u);
     assert.match(content, /\.zcode\/bridge\/hdc/u);
@@ -279,7 +279,7 @@ test("无快照：不重放 rc，PATH 保持引导值；有快照才整体替换
 
     applyOhosUserShellEnvToProcessEnv();
     assert.equal(process.env.FOO, undefined, "rc 不再静态重放");
-    // 桥目录（hdc 启动器）始终前置；其余 PATH 保持引导值（spec 11）。
+    // 桥目录（hdc 启动器）始终前置；其余 PATH 保持引导值（impl-07）。
     assert.equal(
       process.env.PATH,
       `${ohosSshWrapperBinDir(home)}:/data/app/bin:/data/service/hnp/bin`,

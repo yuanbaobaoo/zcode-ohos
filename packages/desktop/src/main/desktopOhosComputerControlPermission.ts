@@ -1,8 +1,8 @@
 /*
- * OHOS「辅助操作」(CONTROL_DEVICE) 授权状态桥（main 侧，读者，spec 13/15）。
+ * OHOS「辅助操作」(CONTROL_DEVICE) 授权状态桥（main 侧，读者，impl-06/impl-11）。
  * ArkTS ComputerControlService 是 computer-control/status.json 的唯一写入方
  * （常驻 1s 轮询、值变化才重写）；这里读取并经目录 watch 推送给 renderer。
- * 「去开启」请求落 permission.request，由 ArkTS 前台轮询消费（spec 08 同款请求文件模式）。
+ * 「去开启」请求落 permission.request，由 ArkTS 前台轮询消费（impl-04 同款请求文件模式）。
  * 路径与桥原语见 ohos/paths.ts、ohos/fileBridge.ts。
  */
 
@@ -32,7 +32,7 @@ function readPermissions(
   };
 }
 
-// 把桥文件映射成对外状态：granted 恒等于两权限全部授予（聚合门禁，spec 15）。
+// 把桥文件映射成对外状态：granted 恒等于两权限全部授予（聚合门禁，impl-11）。
 // 旧版 ArkTS 只写 permission 时退化为该字段，保证升级期不误判。
 function toStatus(raw: unknown): OhosComputerControlStatus {
   const permissions = readPermissions(raw);
@@ -112,7 +112,7 @@ export function watchOhosComputerControlPermission(
 
 /**
  * 写「去开启」请求文件（renderer 触发授权引导的通道）：main 落文件、
- * ArkTS ComputerControlService 1s tick 消费（spec 13）。
+ * ArkTS ComputerControlService 1s tick 消费（impl-06）。
  */
 export function writeOhosComputerControlPermissionRequest(
   logger: { warn: (...args: unknown[]) => void } = console,

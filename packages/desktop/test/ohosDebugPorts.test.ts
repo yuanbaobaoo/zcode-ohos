@@ -1,5 +1,5 @@
 /*
- * 调试端口契约守卫（specs/ohos-port/implemented/01、20）：
+ * 调试端口契约守卫（specs/ohos-port/impl/impl-01、impl-05）：
  * 9229 必须留给 renderer 的 Chromium DevTools，main 的 Node inspector 固定 9330。
  *
  * 背景：厂商默认参数原本是裸 `--inspect`（默认 127.0.0.1:9229），会抢占 9229，

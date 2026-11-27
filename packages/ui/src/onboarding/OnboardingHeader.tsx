@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button.js";
 import { cn } from "@/components/lib/utils.js";
 import { ArrowLeft, X } from "lucide-react";
 
-/** 各步标题/描述的 i18n key（鸿蒙第 4 步见 spec 08）。 */
+/** 各步标题/描述的 i18n key（鸿蒙第 4 步见 impl-04）。 */
 export function getOccupationStepKeys(step: 0 | 1 | 2 | 3): {
   titleKey: string;
   descriptionKey: string;
@@ -32,7 +32,7 @@ export function OnboardingHeader({
   t: (key: string) => string;
   onBack: () => void;
   onClose: () => void;
-  /** 鸿蒙设备追加第 4 步「系统权限」（spec：specs/ohos-port/implemented/08）。 */
+  /** 鸿蒙设备追加第 4 步「系统权限」（spec：specs/ohos-port/impl/impl-04）。 */
   showOsStep?: boolean;
 }) {
   const stepKeys = showOsStep

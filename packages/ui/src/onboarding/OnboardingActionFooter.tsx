@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button.js";
 
-/** 职业引导各步底部操作区；是否显示「跳过」由调用方决定（OHOS 鸿蒙末页隐藏，spec 08）。 */
+/** 职业引导各步底部操作区；是否显示「跳过」由调用方决定（OHOS 鸿蒙末页隐藏，impl-04）。 */
 export function OnboardingActionFooter(props: {
   saving: boolean;
   showSkip: boolean;

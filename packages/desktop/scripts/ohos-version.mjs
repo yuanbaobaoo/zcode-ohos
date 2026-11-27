@@ -1,5 +1,5 @@
 // OHOS 版本号：唯一来源是仓库根 package.json —— version（zcode core，随上游同步）+
-// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/implemented/04）。
+// ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/impl/impl-02）。
 // 脚本无法 import TS，编码规则镜像 shared/ohosReleaseVersion.ts。
 
 import { readFileSync, writeFileSync } from "node:fs";
@@ -44,7 +44,7 @@ function parseOhosTag(tag) {
   return null;
 }
 
-// (major*10000 + minor*100 + patch) * 1000 + seq；约束与单调性证明见 spec 04。
+// (major*10000 + minor*100 + patch) * 1000 + seq；约束与单调性证明见 impl-02。
 export function ohosVersionCodeFromTag(tag) {
   const parsed = parseOhosTag(tag);
   if (!parsed) {

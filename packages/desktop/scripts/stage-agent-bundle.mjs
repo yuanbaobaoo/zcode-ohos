@@ -41,7 +41,7 @@ export async function stageAgentBundle({ repoRoot, platformKey, log = console.lo
   rmSync(glmDir, { recursive: true, force: true });
   mkdirSync(glmDir, { recursive: true });
   copyFileSync(cliBundlePath, stagedBundlePath);
-  // OHOS 兼容 preload 必须与 zcode.cjs 同目录（spec 02 §14）；存在性即开关。
+  // OHOS 兼容 preload 必须与 zcode.cjs 同目录（impl-03 §14）；存在性即开关。
   const compatPreloadSource = resolve(
     repoRoot,
     "apps/zcode-cli/packages/cli/dist/ohos-node-compat.cjs",
@@ -71,7 +71,7 @@ export async function stageAgentBundle({ repoRoot, platformKey, log = console.lo
     }
     log(`[stage:agent-bundle] staged node-repl-host runtime for dev self-seed`);
   }
-  // OHOS 的凭据只由 Main 访问系统资产库，agent bundle 不带桌面钥匙串原生包（spec 16）。
+  // OHOS 的凭据只由 Main 访问系统资产库，agent bundle 不带桌面钥匙串原生包（impl-04）。
   if (process.env.ZCODE_OHOS_BUILD === "1") {
     log("[stage:agent-bundle] OHOS build: credential keyring staging skipped");
   } else {

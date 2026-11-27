@@ -551,7 +551,7 @@ async function resolveFilesystemSeedSource(
     const missingSeedPaths: string[] = [];
     for (const path of definition.requiredSeedPaths ?? []) {
       signal.throwIfAborted();
-      // OHOS 的点文件以 zcode-flat/* 平铺副本随包，缺原件时按副本判定存在（spec 02）。
+      // OHOS 的点文件以 zcode-flat/* 平铺副本随包，缺原件时按副本判定存在（impl-03）。
       if (!(await resolveSeedSourcePath(rootPath, path, signal))) missingSeedPaths.push(path);
     }
     plugins.push({
@@ -614,7 +614,7 @@ async function resolveFilesystemPluginRoot(
       signal.throwIfAborted();
       const rootPath = resolve(baseDir, relativePath);
       if (await pathExists(join(rootPath, ".zcode-plugin", "plugin.json"))) return rootPath;
-      // OHOS HAP 过滤点开头条目：build-ohos 平铺的清单副本同样可作插件根（spec 02）。
+      // OHOS HAP 过滤点开头条目：build-ohos 平铺的清单副本同样可作插件根（impl-03）。
       if (await pathExists(join(rootPath, "zcode-flat", "plugin.json"))) return rootPath;
     }
   }

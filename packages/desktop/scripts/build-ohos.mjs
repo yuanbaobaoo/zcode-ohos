@@ -61,7 +61,7 @@ function run(command, cwd) {
       // linux-arm64，不注入会按构建宿主平台落错目录，组装阶段取不到。
       ZCODE_TARGET_OS: process.env.ZCODE_TARGET_OS ?? "linux",
       ZCODE_TARGET_ARCH: process.env.ZCODE_TARGET_ARCH ?? "arm64",
-      // 下游 staging 据此跳过桌面钥匙串原生包（OHOS 由 Main 的系统资产库负责，spec 16）。
+      // 下游 staging 据此跳过桌面钥匙串原生包（OHOS 由 Main 的系统资产库负责，impl-04）。
       ZCODE_OHOS_BUILD: "1",
     },
   });
@@ -124,7 +124,7 @@ function copyPruned(source, target, { pruneMaps = false } = {}) {
   });
 }
 
-// Node 20.18.1 无 node:sqlite；把 ESM 静态 import 重写到惰性 shim，机制见 spec 02 §14。
+// Node 20.18.1 无 node:sqlite；把 ESM 静态 import 重写到惰性 shim，机制见 impl-03 §14。
 // shim 自身及 createRequire 加载器不能被改写，否则兼容层不可加载。
 function patchOhosNodeSqliteStaticImports(outRoot) {
   const files = collectJsFiles(outRoot);
@@ -347,7 +347,7 @@ function stageApp() {
   mkdirSync(join(appDir, "node_modules"), { recursive: true });
   let copied = 0;
   for (const { moduleName: name, sourceModulePath: packageRoot } of entries) {
-    // 桌面系统钥匙串没有 OHOS 产物；凭据只经系统资产库（spec 16），HAP 里不放其它平台 .node。
+    // 桌面系统钥匙串没有 OHOS 产物；凭据只经系统资产库（impl-04），HAP 里不放其它平台 .node。
     if (name === "@napi-rs/keyring" || name.startsWith("@napi-rs/keyring-")) continue;
     const target = join(appDir, "node_modules", name);
     if (existsSync(target)) continue; // flat 布局先到先得，多版本同名以闭包首个为准
@@ -377,7 +377,7 @@ function stageRuntimeResources() {
   log("resources", "app icon staged");
 
   // OHOS 首选 sqlite 后端：双份复制（resfile app 根 + HAP libs，host 进程 require 有
-  // loader 重定向必须后者）。产物缺失先自动编译，仍缺即硬失败（issue #1，详见 specs/ohos-port/implemented/02）。
+  // loader 重定向必须后者）。产物缺失先自动编译，仍缺即硬失败（issue #1，详见 specs/ohos-port/impl/impl-03）。
   const zcodeSqliteNativeDir = join(desktopRoot, "native", "ohos-zcode-sqlite");
   const zcodeSqlite = join(zcodeSqliteNativeDir, "zcode_sqlite.node");
   if (!existsSync(zcodeSqlite)) {
@@ -397,7 +397,7 @@ function stageRuntimeResources() {
   cpSync(zcodeSqlite, join(ohosProjectRoot, "entry", "libs", "arm64-v8a", "zcode_sqlite.node"));
   log("resources", "zcode_sqlite.node staged (app root + HAP libs)");
 
-  // 凭据主密钥走系统资产库（spec 16）：绑定与 sqlite 同布局双份复制；缺绑定会退回私钥文件，
+  // 凭据主密钥走系统资产库（impl-04）：绑定与 sqlite 同布局双份复制；缺绑定会退回私钥文件，
   // 但默认构建必须带上，否则安全强度静默降级。
   const assetKeyringNativeDir = join(desktopRoot, "native", "ohos-asset-keyring");
   const assetKeyring = join(assetKeyringNativeDir, "ohos_asset_keyring.node");
@@ -418,7 +418,7 @@ function stageRuntimeResources() {
   );
   log("resources", "ohos_asset_keyring.node staged (app root + HAP libs)");
 
-  // agent 命令无缝（spec 03）：LD_PRELOAD exec shim，把缺失解释器的 shebang 脚本
+  // agent 命令无缝（impl-04）：LD_PRELOAD exec shim，把缺失解释器的 shebang 脚本
   // 改写为 /bin/env（用户目录的预加载被加载器忽略，必须进 HAP libs）。
   const execShimNativeDir = join(desktopRoot, "native", "ohos-exec-shim");
   const execShim = join(execShimNativeDir, "libzcode_exec_shim.so");
@@ -516,13 +516,13 @@ async function main() {
     );
     await runDesktopProductionBuild({ cwd: desktopRoot });
 
-    // 构建完成后把 out/ 的静态 node:sqlite import 重写到惰性 shim（spec 02 §14）。
+    // 构建完成后把 out/ 的静态 node:sqlite import 重写到惰性 shim（impl-03 §14）。
   }
 
   if (!skipAgent) {
     log("agent", "building desktop agent bundle (zcode.cjs)");
     run("node scripts/build-desktop-agent-cli.mjs", repoRoot);
-    // 为 zcode.cjs 生成 Node 20 兼容 preload，随 agent bundle 挂到 execArgv（spec 02 §14）。
+    // 为 zcode.cjs 生成 Node 20 兼容 preload，随 agent bundle 挂到 execArgv（impl-03 §14）。
     const agentDistDir = join(repoRoot, "apps/zcode-cli/packages/cli/dist");
     // pnpm 布局下 esbuild 只提升到仓库根 .bin（desktop 经 tsup 传递依赖，无本地入口）。
     // Windows 上 .bin/esbuild 是无扩展名的 shebang 脚本、cmd 无法执行，统一用 node 直接跑

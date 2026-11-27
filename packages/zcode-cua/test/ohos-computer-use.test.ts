@@ -199,7 +199,7 @@ describe("ohos computer use runtime", () => {
     expect(parsed.api_available).toBe(true);
   });
 
-  it("list_apps 不冒充真实枚举：伪桌面 + 可拉起候选（spec 13）", async () => {
+  it("list_apps 不冒充真实枚举：伪桌面 + 可拉起候选（impl-06）", async () => {
     const dir = setupBridgeDir();
     const { runtime, commands } = createRuntime(dir, (command) => {
       expect(command.type).toBe("list_apps");

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（聚合门禁）
+// spec：specs/ohos-port/impl/impl-11-平台适配治理与不变量.md（聚合门禁）
 // 权限丢失后的状态回收：启动/运行中权限撤销时，若电脑控制仍启用 → 自动关闭并提示；
 // 权限恢复不自动开启；toggling 中不抢用户操作。
 import { act, createElement } from "react";

@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// OHOS Computer Use 的 ArkTS 执行端（spec 13）：文件桥服务 + inputEventClient 注入。
+// OHOS Computer Use 的 ArkTS 执行端（impl-06）：文件桥服务 + inputEventClient 注入。
 // 语义（14 工具映射、键表、op 编排）在 packages/zcode-cua/ohos-computer-use.js；
 // 本文件只按白名单解释 op 列表，保持薄解释器，不承载业务判断。
 import { inputEventClient, Button, Axis, KeyCode } from '@kit.InputKit';
@@ -23,7 +23,7 @@ const BRIDGE_DIR_NAME: string = 'computer-control';
 const TOKEN_FILENAME: string = 'token.json';
 const STATUS_FILENAME: string = 'status.json';
 const PERMISSION_REQUEST_FILENAME: string = 'permission.request';
-// 截屏产物目录（spec 15 M3）。
+// 截屏产物目录（impl-06）。
 const SHOTS_DIR_NAME: string = 'shots';
 // 真屏 3120x2080 在 q80 下单帧可达 500KB+，Node 桥/IPC 容易卡住；
 // 降到 60 保持可读性，同时让 Agent 连续观察稳定。
@@ -31,7 +31,7 @@ const SCREENSHOT_JPEG_QUALITY: number = 60;
 // 真屏 3120×2080 原图会把 Node/模型侧撑爆。
 // 截图缩到 1280 宽，坐标由 Node 侧按 display_width / width 反算。
 const SCREENSHOT_MAX_WIDTH: number = 1280;
-// 录屏（帧流，spec 15 M4）：CUSTOM_SCREEN_RECORDING 是 manual_settings+system_basic，
+// 录屏（帧流，impl-06）：CUSTOM_SCREEN_RECORDING 是 manual_settings+system_basic，
 // 三方无法弹窗授权；因此录屏用公开截屏 API 的连续帧实现，只依赖截屏权限。
 const RECORDINGS_DIR_NAME: string = 'recordings';
 const RECORD_FPS_MIN: number = 1;
@@ -41,10 +41,10 @@ const CMD_PREFIX: string = 'cmd-';
 const ACK_PREFIX: string = 'ack-';
 // 桥轮询间隔：注入延迟上限（Node 侧 25ms 轮询 ack，端到端 ~2 个间隔）。
 const POLL_INTERVAL_MS: number = 50;
-// 权限轮询间隔：设置页门控的状态回流上限（spec 08 全盘文件同款常驻轮询范式）。
+// 权限轮询间隔：设置页门控的状态回流上限（impl-04 全盘文件同款常驻轮询范式）。
 const PERMISSION_POLL_INTERVAL_MS: number = 1000;
 const CONTROL_DEVICE_PERMISSION: Permissions = 'ohos.permission.CONTROL_DEVICE';
-// 屏幕捕获（spec 15 M3）：AVScreenCapture 的自定义录制要求该 user_grant 权限；缺失时取帧
+// 屏幕捕获（impl-06）：AVScreenCapture 的自定义录制要求该 user_grant 权限；缺失时取帧
 // 调用永不返回（系统日志 Verify custom screen recording failed）。
 const SCREEN_CAPTURE_PERMISSION: Permissions = 'ohos.permission.CUSTOM_SCREEN_CAPTURE';
 // 拉起应用时的默认 entry ability（鸿蒙应用约定；可用 launch 参数覆盖）。
@@ -155,7 +155,7 @@ interface BridgeAckError {
   code: string;
 }
 
-// 「电脑控制」聚合门禁：辅助操作 + 截屏两个权限全部授予才允许开启（spec 13/15）。
+// 「电脑控制」聚合门禁：辅助操作 + 截屏两个权限全部授予才允许开启（impl-06/impl-11）。
 // 录屏走截屏 API 的连续帧，不需要 CUSTOM_SCREEN_RECORDING。
 interface ControlPermissions {
   controlDevice: boolean;
@@ -360,7 +360,7 @@ export class ComputerControlService {
       this.flushStatus();
       hilog.info(0x0000, TAG, 'bridge ready: api=%{public}s permission=%{public}s',
         `${this.status.apiAvailable}`, this.status.permission);
-      // 授权触发收敛到设置页请求文件（spec 13 M2）；启动期不自动弹授权（spec 08）。
+      // 授权触发收敛到设置页请求文件（impl-06 M2）；启动期不自动弹授权（impl-04）。
       if (this.status.apiAvailable && this.status.permission === 'granted') {
         this.warmUpControllers();
       }
@@ -409,7 +409,7 @@ export class ComputerControlService {
   // ————————————————————————— 桥轮询 —————————————————————————
 
   private startPolling(): void {
-    // 单飞行：每 tick 至多消费一条命令，天然串行（spec 13 D2）。
+    // 单飞行：每 tick 至多消费一条命令，天然串行（impl-06 D2）。
     this.pollTimer = setInterval(() => {
       this.consumeOneCommand().catch((err: BusinessError) => {
         hilog.warn(0x0000, TAG, 'bridge command failed: %{public}s', JSON.stringify(err));
@@ -450,7 +450,7 @@ export class ComputerControlService {
       return;
     }
     if (command.token !== this.token) {
-      // 伪造/过期 token：拒绝且不留任何副作用（spec 13 D6）。
+      // 伪造/过期 token：拒绝且不留任何副作用（impl-06 D6）。
       hilog.warn(0x0000, TAG, 'bridge token mismatch, command refused');
       this.unlinkQuietly(cmdPath);
       return;
@@ -481,7 +481,7 @@ export class ComputerControlService {
       return this.stopRecording();
     }
     if (command.type === 'screenshot') {
-      // 鸿蒙公开截屏 API（@ohos.screenshot，spec 15 M3+）：要求 CUSTOM_SCREEN_CAPTURE。
+      // 鸿蒙公开截屏 API（@ohos.screenshot，impl-06）：要求 CUSTOM_SCREEN_CAPTURE。
       // 不走 AVScreenCapture「自定义录屏」——那条在本厂商端口被系统拒绝（真机实证）。
       return await this.captureScreen(command.args);
     }
@@ -538,7 +538,7 @@ export class ComputerControlService {
     return result;
   }
 
-  // ————————————————————————— 应用拉起（spec 15） —————————————————————————
+  // ————————————————————————— 应用拉起（impl-06） —————————————————————————
 
   // 枚举已安装应用**不可行**：bundleManager.getAllBundleInfo / queryAbilityInfo 在公开 SDK 里
   // 不存在（后者还需要 ohos.permission.GET_ABILITY_INFO 系统权限）。所以这里如实报"不支持"，
@@ -683,7 +683,7 @@ export class ComputerControlService {
     await uiCtx.startAbility(want, options);
   }
 
-  // ————————————————————————— Agent 指针（spec 13） —————————————————————————
+  // ————————————————————————— Agent 指针（impl-06） —————————————————————————
 
   private async ensureCursorWindow(): Promise<window.Window> {
     if (this.cursorWindow !== undefined) {
@@ -774,7 +774,7 @@ export class ComputerControlService {
     return typeof requested === 'number' ? requested : 0;
   }
 
-  // ————————————————————————— 自检（spec 15 M3） —————————————————————————
+  // ————————————————————————— 自检（impl-06） —————————————————————————
 
   /** 录屏自检：录 3 秒后停止并落 hilog（`--ps zcode.selftest record`）。 */
   async runRecordSelfTest(): Promise<void> {
@@ -810,7 +810,7 @@ export class ComputerControlService {
     }
   }
 
-  // ————————————————————————— 授权自检（spec 15 M4） —————————————————————————
+  // ————————————————————————— 授权自检（impl-06） —————————————————————————
 
   // 验证两条授权路径：截屏走系统弹窗（user_grant）；辅助操作走设置页（manual_settings）。
   async runPermissionSelfTest(): Promise<void> {
@@ -839,7 +839,7 @@ export class ComputerControlService {
     this.openAppSettingsPage('computer control (manual_settings)');
   }
 
-  // ————————————————————————— 录屏（帧流，spec 15 M4） —————————————————————————
+  // ————————————————————————— 录屏（帧流，impl-06） —————————————————————————
 
   // 为什么是帧流：录屏权限 CUSTOM_SCREEN_RECORDING 为 manual_settings + system_basic，
   // 平台不允许三方应用弹窗授权（真机 requestPermissionsFromUser=2、requestPermissionOnSetting=12100014）。
@@ -927,7 +927,7 @@ export class ComputerControlService {
     return result;
   }
 
-  // ————————————————————————— 截屏（spec 15 M3+） —————————————————————————
+  // ————————————————————————— 截屏（impl-06） —————————————————————————
 
   // 用鸿蒙公开截屏 API 抓整屏并编码 JPEG 落盘到桥目录；失败按 BusinessError 码回传。
   // 权限：ohos.permission.CUSTOM_SCREEN_CAPTURE（user_grant / normal，module.json5 已声明）。
@@ -1179,10 +1179,10 @@ export class ComputerControlService {
         break;
       case 'paste': {
         await this.ensureControllers();
-        // 剪贴板写入必须先于组合键落地；op 串行保证了这一点（spec 13 D4）。
+        // 剪贴板写入必须先于组合键落地；op 串行保证了这一点（impl-06 D4）。
         const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, op.text ?? '');
         await pasteboard.getSystemPasteboard().setData(data);
-        // 回读校验：setData 静默失败时 ctrl+v 会毫无反应（真机排查，spec 13 实施记录）。
+        // 回读校验：setData 静默失败时 ctrl+v 会毫无反应（真机排查，impl-06 实施记录）。
         try {
           const check = await pasteboard.getSystemPasteboard().getData();
           hilog.debug(0x0000, TAG, 'paste clipboard chars: %{public}d',
@@ -1192,7 +1192,7 @@ export class ComputerControlService {
             JSON.stringify(readErr));
         }
         // 优先用系统 PASTE 键（KEYCODE_PASTE）：Ctrl+V 在部分 IME/输入框会被吞掉
-        // （spec 13 实施记录）。PASTE 键不可用时再退回 Ctrl+V。
+        // （impl-06 实施记录）。PASTE 键不可用时再退回 Ctrl+V。
         try {
           await this.keyboard!.pressKey(KeyCode.KEYCODE_PASTE);
           await this.keyboard!.releaseKey(KeyCode.KEYCODE_PASTE);
@@ -1236,8 +1236,8 @@ export class ComputerControlService {
     }
   }
 
-  // 常驻权限 tick：①消费设置页落下的「去开启」请求文件（spec 08 同款通道）；
-  // ②复查授权态、值变化才重写 status.json（PC 上 onForeground 不可靠，spec 08 实证，
+  // 常驻权限 tick：①消费设置页落下的「去开启」请求文件（impl-04 同款通道）；
+  // ②复查授权态、值变化才重写 status.json（PC 上 onForeground 不可靠，impl-04 实证，
   // 用户自行去系统设置开启也能回流）。1s 对 checkAccessTokenSync 是本地廉价调用。
   private startPermissionPoll(): void {
     if (this.permissionTimer !== -1) {
@@ -1276,7 +1276,7 @@ export class ComputerControlService {
   private openPermissionPanel(context: common.Context): void {
     // 「去开启」要落到真正缺的那一项：截屏（user_grant）没有专用设置页，
     // 且 PC 上 requestPermissionsFromUser 秒拒；应用信息页同时提供「截屏」「辅助操作」开关
-    // （真机实证 2026-11-16，spec 13）。只缺辅助操作时才走它的专用设置页。
+    // （真机实证 2026-11-16，impl-06）。只缺辅助操作时才走它的专用设置页。
     // probePermissions 返回的是「已授予」；缺截屏时应用信息页才有开关。
     const granted = this.probePermissions();
     hilog.info(0x0000, TAG,
@@ -1429,7 +1429,7 @@ export class ComputerControlService {
     this.writeText(`${this.bridgeDir}/${ACK_PREFIX}${id}.json`, text);
   }
 
-  // @ohos.file.fs 无 writeTextSync（读有 readTextSync，写必须 fd，spec 08 先例）。
+  // @ohos.file.fs 无 writeTextSync（读有 readTextSync，写必须 fd，impl-04 先例）。
   private writeText(path: string, text: string): void {
     const file = fs.openSync(path, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
     try {

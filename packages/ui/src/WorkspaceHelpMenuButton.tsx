@@ -147,7 +147,7 @@ export function WorkspaceHelpMenuButton({
                 <ActivityIcon className="size-4" />
                 {intl.formatMessage({ id: "titleBar.menu.help.resourceManager" })}
               </DropdownMenuItem>
-              {/* OHOS：预装工具清单没有鸿蒙目标（specs/ohos-port/implemented/21 的 B 档），入口保留但禁用，
+              {/* OHOS：预装工具清单没有鸿蒙目标（specs/ohos-port/impl/impl-10 的 B 档），入口保留但禁用，
                   等适配预装与文档转换链路后再放出。 */}
               <DropdownMenuItem
                 data-testid="workspace-help-menu-preinstalled-tools"

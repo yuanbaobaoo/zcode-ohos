@@ -1,5 +1,5 @@
 // 碰一碰投送收件目录的纯逻辑（manifest 解析/路径演算/TTL），fs 操作在 desktop main
-// 的 desktopOhosShareInbox.ts，保持无 IO 便于 node:test（specs/ohos-port/implemented/05）。
+// 的 desktopOhosShareInbox.ts，保持无 IO 便于 node:test（specs/ohos-port/impl/impl-09）。
 
 // ArkTS ShareReceiveCoordinator 在接收成功后写入的批次清单（批次完整性唯一事实）。
 export interface OhosShareInboxManifest {

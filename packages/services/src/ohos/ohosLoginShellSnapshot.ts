@@ -11,7 +11,7 @@ export function shouldSkipLoginShellCapture(
   return isOhosRuntime(platform);
 }
 
-// 快照 v3：main 采集、落盘，main/host 合并。采集不在 host：无系统 zsh 且同步 spawn 会被 SIGSYS（spec 03）。
+// 快照 v3：main 采集、落盘，main/host 合并。采集不在 host：无系统 zsh 且同步 spawn 会被 SIGSYS（impl-04）。
 
 // 真机实证 main 可见的系统 zsh（5.9，musl）；host 视图不存在，用 existsSync 天然分流。
 const OHOS_SYSTEM_ZSH = "/usr/bin/zsh";
@@ -59,7 +59,7 @@ interface LoginSnapshotFile {
 
 // 显式基线：继承 process.env 会把 main 内部变量带进快照，并让 rc 的 PATH 演算在已污染的
 // PATH 上叠加。cwd 必须是真实 home——登录 rc 里的工具链初始化要求 cwd 对进程 uid 可读
-// （cwd=/ 时 shellenv 类脚本会直接失败，真机实证，spec 02）。
+// （cwd=/ 时 shellenv 类脚本会直接失败，真机实证，impl-03）。
 function buildCaptureEnv(realHome: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     HOME: realHome,

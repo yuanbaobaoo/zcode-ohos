@@ -74,7 +74,7 @@ let autoUpdaterSettingService: SettingServiceLike | undefined;
 // 都会对占位 feed 发真实请求。这里记住“本 flavor 已禁用”，让手动检查在模块内部 fail-closed。
 let autoUpdaterDisabledForProductFlavor = false;
 
-// ── 鸿蒙分支状态（specs/ohos-port/implemented/04-版本与更新.md）：GitHub 查询 + 浏览器引导下载 ──
+// ── 鸿蒙分支状态（specs/ohos-port/impl/impl-02-版本发布与更新.md）：GitHub 查询 + 浏览器引导下载 ──
 const OHOS_UPDATE_DEV_VERSION_ENV = "ZCODE_OHOS_UPDATE_DEV_VERSION";
 let ohosCurrentVersion: string | null = null;
 let ohosAvailableRelease: OhosGithubReleaseInfo | null = null;
@@ -462,7 +462,7 @@ function buildDownloadProgressState(
 }
 
 function isLinuxSystemPackageUpdate(): boolean {
-  // OHOS：平台报 linux 但走 GitHub release 检查（spec 04），且 main 不能 fork+exec（spec 02），
+  // OHOS：平台报 linux 但走 GitHub release 检查（impl-02），且 main 不能 fork+exec（impl-03），
   // 这里必须短路，避免 sudo 探测在鸿蒙上触发 libuv spawn 崩溃。
   if (isOhosRuntime() || process.platform !== "linux" || !app.isPackaged) {
     return false;
@@ -1742,7 +1742,7 @@ export async function acknowledgePostUpdateReleaseNotes(
   await clearPendingPostUpdateReleaseNotes(settingService, "renderer-acknowledged");
 }
 
-// ── 鸿蒙更新分支：GitHub 查询 + 系统默认浏览器引导下载，规则见 spec 04 ──
+// ── 鸿蒙更新分支：GitHub 查询 + 系统默认浏览器引导下载，规则见 impl-02 ──
 // 复用 menuState 状态机与跳过版本持久化；无自更新，永不进入下载/安装态。
 
 function resolveOhosCurrentVersion(): string | null {
@@ -1750,7 +1750,7 @@ function resolveOhosCurrentVersion(): string | null {
   if (devOverride) {
     return devOverride;
   }
-  // 版本基准来自构建期 build-meta；app.getVersion() 在移植层行为未验证（spec 04）。
+  // 版本基准来自构建期 build-meta；app.getVersion() 在移植层行为未验证（impl-02）。
   return readBuildMetadata()?.ohosReleaseVersion?.trim() || null;
 }
 
@@ -1775,7 +1775,7 @@ async function openOhosDownloadPage(): Promise<void> {
     return;
   }
   try {
-    // 用系统默认浏览器打开发布页（与 OAuth 同链路）；openExternal 已在真机可用（spec 04）。
+    // 用系统默认浏览器打开发布页（与 OAuth 同链路）；openExternal 已在真机可用（impl-02）。
     await shell.openExternal(release.htmlUrl);
     logger.info(`[auto-update] ohos opened download page externally: ${release.htmlUrl}`);
   } catch (error) {

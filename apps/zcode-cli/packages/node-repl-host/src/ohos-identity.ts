@@ -1,4 +1,4 @@
-// OHOS 平台身份（specs/ohos-port/implemented/15）。
+// OHOS 平台身份（specs/ohos-port/impl/impl-11）。
 //
 // 为什么不在本包直接引 @zcode/shared/runtimeEnv：node_repl 的 bundle 边界只允许引入
 // @zcode/shared/node-repl-browser-broker 这一个 shared 模块（test/bundle-boundary.test.ts

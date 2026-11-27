@@ -168,7 +168,7 @@ export const VoiceInputButton = memo(function VoiceInputButton(props: {
   onToggle: () => void;
   subscribeLevel: ComposerVoiceInput["subscribeLevel"];
   permissionGuide: MicrophonePermissionGuide;
-  /** 当前平台没有麦克风后端：入口保留但禁用（spec 02）。 */
+  /** 当前平台没有麦克风后端：入口保留但禁用（impl-03）。 */
   unsupported?: boolean;
   /** 当前生效的快捷键 label；未分配时为空串，不显示 */
   shortcut: string;
@@ -222,7 +222,7 @@ export const VoiceInputButton = memo(function VoiceInputButton(props: {
               data-voice-unsupported={unsupported || undefined}
               aria-label={title}
               aria-pressed={active}
-              // 平台没有麦克风后端时只保留入口和提示（spec 17），输入框不可用时同样禁用。
+              // 平台没有麦克风后端时只保留入口和提示（impl-09），输入框不可用时同样禁用。
               disabled={unsupported || props.disabled}
               // 识别中等待服务端结果，不响应点击；用 aria-disabled 保留 hover 提示。
               aria-disabled={unsupported || props.state === "finishing" || undefined}

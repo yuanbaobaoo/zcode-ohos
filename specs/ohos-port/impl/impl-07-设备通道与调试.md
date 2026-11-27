@@ -1,4 +1,4 @@
-# 11 设备通道
+# impl-07 设备通道与调试
 
 > 状态：已实现 · 随包 `hdc-direct` + 内置 `ohos-dev` skill；官方 hdc 仅作回退
 
@@ -20,11 +20,11 @@ hdc server。应用内**没有** `ohos_hdc` 工具，也没有提示词工具段
 
 ## 使用面
 
-| 使用面       | 入口                                                 | 说明                                                                               |
-| ------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Agent Bash   | `hdc-direct`（应用提供）                             | `hdc-direct list targets` / `-t <target> shell …` / `file send\|recv` / `install`  |
-| 设备侧管理   | `hdc-direct shell "bm …"`、`hdc-direct shell "aa …"` | 安装、卸载、查询、启停都由设备侧命令完成                                           |
-| 开发自测豁免 | `hdc-direct shell "uitest …"` / `snapshot_display`   | 仅调试本工作区构建的应用（不变量 1 的豁免，见 [15](./15-平台适配治理与不变量.md)） |
+| 使用面       | 入口                                                 | 说明                                                                                       |
+| ------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Agent Bash   | `hdc-direct`（应用提供）                             | `hdc-direct list targets` / `-t <target> shell …` / `file send\|recv` / `install`          |
+| 设备侧管理   | `hdc-direct shell "bm …"`、`hdc-direct shell "aa …"` | 安装、卸载、查询、启停都由设备侧命令完成                                                   |
+| 开发自测豁免 | `hdc-direct shell "uitest …"` / `snapshot_display`   | 仅调试本工作区构建的应用（不变量 1 的豁免，见 [impl-11](impl-11-平台适配治理与不变量.md)） |
 
 ## host 注入（唯一 owner：`packages/services/src/ohos/ohosUserShellEnv.ts`）
 
@@ -140,3 +140,39 @@ daemon 在公钥已受信任时，提交公钥后**直接返回 `AUTH_OK`（4）
 3. 缺 `node`/`devecocli` 时，Agent 停下报告缺失项，不写工程代码。
 4. 随包 hdc-direct 缺失时打包失败，不产出半成品 HAP。
 5. 关闭 `ZCODE_OHOS_HDC_BRIDGE` 时退回官方 hdc 回退链。
+
+## 调试与排查
+
+### 症状速查
+
+| 症状                                           | 根因                                                         | 处置                                                         |
+| ---------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ |
+| `hdc-direct` 无 target / 端口漂移              | `persist.hdc.port` 可能变化；hdcd 也可能仍在 `0.0.0.0:46273` | 重读 `param get persist.hdc.port`；skill 里给了 `tconn` 配方 |
+| Agent Bash 读不到 `/data/local/tmp` 的文件     | 应用沙箱的 `/data/local/tmp` 是独立空目录                    | 走工作区路径或直接贴命令文本                                 |
+| `devecocli device list` 报 `No active devices` | 外置工具依赖官方 hdc；沙箱未获 hdc 权限时必然失败            | 预期失败，应用不兜底；设备命令改用 `hdc-direct`              |
+
+### 取证命令
+
+```bash
+export DEVECO_CLI_CLT_PATH=/Users/Shared/local/ohos/command-line-tools_26.0.0_Release
+
+# hdc-direct 的设备与 shell
+hdc-direct list targets
+hdc-direct -t "$ZCODE_HDC_TARGET" shell id
+
+# 应用 hilog（含 main/host 转发；dev 包名）
+devecocli log --bundle-name io.github.yuanbaobaoo.zcode.dev --from 2m
+
+# 系统事件（MMI、ability、SELinux）；缓冲区有限，重启即丢
+hdc-direct shell "hilog -x"
+```
+
+### UI 注入注意
+
+中文 IME 会吞 ASCII；`uitest uiInput` 长文本容易截断（要分段输入）；组合键到不了 Electron；清空用循环 `keyEvent 2055`；`snapshot_display` 出来是 3120×2080，分析图缩放后要按比例换算坐标。
+
+## 相关
+
+- 运行时与终端：[impl-03](./impl-03-运行时与终端.md)
+- 本机电脑控制：[impl-06](./impl-06-本机电脑控制.md)
+- 治理与不变量：[impl-11](./impl-11-平台适配治理与不变量.md)

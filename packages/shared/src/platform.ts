@@ -808,7 +808,7 @@ export type CuaOsSupport =
   | { kind: "not-applicable" };
 
 /**
- * OHOS「访问全盘文件」授权状态（spec 08）。
+ * OHOS「访问全盘文件」授权状态（impl-04）。
  * supported=false 表示当前平台没有这个入口（非 Desktop-OHOS），UI 不出现相关控件。
  */
 export interface OhosFullDiskAccessStatus {
@@ -817,7 +817,7 @@ export interface OhosFullDiskAccessStatus {
 }
 
 /**
- * 「电脑控制」聚合门禁的两个系统权限（spec 13/15）：
+ * 「电脑控制」聚合门禁的两个系统权限（impl-06/impl-11）：
  * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）。
  * 录屏走截屏 API 的连续帧，不再需要 CUSTOM_SCREEN_RECORDING（2026-11-05）。
  * 虚拟屏与悬浮窗（ACCESS_VIRTUAL_SCREEN / FLOAT_VIEW）已随虚拟屏方案删除，
@@ -1067,17 +1067,17 @@ export interface IPlatformService {
 
   /**
    * 查询 OHOS「访问全盘文件」授权状态；非 OHOS/非 Desktop 平台不实现（入口随之隐藏）。
-   * spec 08
+   * impl-04
    */
   getOhosFullDiskAccessStatus?(): Promise<OhosFullDiskAccessStatus>;
   /** 订阅授权状态变化（用户从系统设置页返回后 ArkTS 重写桥文件触发）。Desktop only。 */
   onOhosFullDiskAccessChanged?(handler: (status: OhosFullDiskAccessStatus) => void): () => void;
-  /** 拉起系统「访问全盘文件」授权面板（main 落请求文件、ArkTS 前台消费，spec 08）。Desktop only。 */
+  /** 拉起系统「访问全盘文件」授权面板（main 落请求文件、ArkTS 前台消费，impl-04）。Desktop only。 */
   requestOhosFullDiskAccess?(): void;
 
   /**
    * 查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态；非 OHOS/非 Desktop 平台不实现
-   * （设置页门控随之失效）。spec 13
+   * （设置页门控随之失效）。impl-06
    */
   getOhosComputerControlStatus?(): Promise<OhosComputerControlStatus>;
   /** 订阅「辅助操作」授权变化（ArkTS 1s 轮询重写 status.json 触发）。Desktop only。 */
@@ -1427,13 +1427,13 @@ export interface IPlatformService {
 
   /**
    * 当前宿主是否提供 composer 语音输入入口（桌面本机）。为 true 但缺少 microphone 能力时，
-   * UI 保留入口并禁用，而不是静默隐藏（spec 02）。
+   * UI 保留入口并禁用，而不是静默隐藏（impl-03）。
    */
   supportsVoiceInput?: boolean;
 
   /**
    * 平台是否具备可用的麦克风采集。OHOS 由 ArkWeb 在 getUserMedia 时经 PermissionManagerAdapter
-   * 申请权限，main 的 microphone.ensureAccess 返回 unsupported 不阻断（spec 17）；
+   * 申请权限，main 的 microphone.ensureAccess 返回 unsupported 不阻断（impl-09）；
    * 其它桌面平台保持上游行为（权限结果由 microphone.ensureAccess 返回）。
    */
   supportsMicrophoneCapture?: boolean;

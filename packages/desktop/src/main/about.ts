@@ -21,7 +21,7 @@ interface DesktopBuildMetadata {
   buildCommitId?: string;
   buildTime?: string;
   electronBuilderVersion?: string;
-  /** 鸿蒙发版 tag 版本（specs/ohos-port/implemented/04-版本与更新.md）；非 tag 构建为 null。 */
+  /** 鸿蒙发版 tag 版本（specs/ohos-port/impl/impl-02-版本发布与更新.md）；非 tag 构建为 null。 */
   ohosReleaseVersion?: string | null;
 }
 
@@ -200,7 +200,7 @@ export function formatAboutDetail(snapshot: AboutSnapshot): string {
  * OHOS 上 `app.getVersion()` 返回移植层占位符（实测 `0.0.0-no-git-tag-found`），
  * 不是真实版本。About 版本与 HAP versionName 同源：优先 build-meta 的
  * `ohosReleaseVersion`（CI tag 构建），开发态（null）回退 `0.0.0-dev`
- * （ohos:run 装机的 versionName，见 spec 04）。
+ * （ohos:run 装机的 versionName，见 impl-02）。
  */
 export function resolveOhosAboutVersion(
   buildMetadata: DesktopBuildMetadata | null,
@@ -225,7 +225,7 @@ export function formatAboutOptimizationLine(
 }
 
 function resolveAboutIconPath(isPackaged: boolean): string {
-  // OHOS 的 app.isPackaged 恒 false；HAP 安装包把图标 staged 到 resources 根（spec 04）。
+  // OHOS 的 app.isPackaged 恒 false；HAP 安装包把图标 staged 到 resources 根（impl-02）。
   return isPackaged || isOhosRuntime()
     ? join(process.resourcesPath, "icon.png")
     : join(import.meta.dirname, "../../build/icon.png");

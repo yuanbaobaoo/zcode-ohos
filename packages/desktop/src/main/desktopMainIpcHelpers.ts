@@ -51,7 +51,7 @@ export async function openPathInDefaultApp(
     // 路径不存在或无法解析时仍尝试用规范化后的原路径，让系统返回更具体的错误。
   }
 
-  // OHOS 的 openPath(目录) 无处理器且恒报成功，目录改走文件管理器定位（spec 02）。
+  // OHOS 的 openPath(目录) 无处理器且恒报成功，目录改走文件管理器定位（impl-03）。
   if (isOhosRuntime()) {
     const stats = await stat(target).catch(() => null);
     if (stats?.isDirectory()) {
@@ -102,7 +102,7 @@ export async function openPathInFileManager(
   }
 
   // OHOS：openPath（目录） 无处理器且失败恒静默；showItemInFolder 走 filemanager://
-  // appLink 可定位目录（真机验证）。API 语义速查见 specs/ohos-port/implemented/02。
+  // appLink 可定位目录（真机验证）。API 语义速查见 specs/ohos-port/impl/impl-03。
   if (isOhosRuntime()) {
     shell.showItemInFolder(target);
     return { success: true };

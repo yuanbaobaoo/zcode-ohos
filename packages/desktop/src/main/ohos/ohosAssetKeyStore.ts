@@ -7,7 +7,7 @@ import { logger } from "../logger.js";
 
 /**
  * 系统资产库（Asset Store）绑定：主密钥经 libasset_ndk.z.so 加密保存，明文不落盘。
- * 打包布局与 zcode_sqlite.node 一致（resfile app 根 + HAP libs），spec 16。
+ * 打包布局与 zcode_sqlite.node 一致（resfile app 根 + HAP libs），impl-04。
  */
 interface OhosAssetKeyRing {
   get(alias: string): string | null;

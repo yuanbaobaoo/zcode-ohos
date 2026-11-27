@@ -43,14 +43,14 @@ export function bootstrapOhosRuntimeEnv(): void {
   // 数据根：优先真实 home（可写即用）；不可写先落沙箱保启动，置授权待办，
   // 首窗就绪后 desktopOhosHomeGrant 弹一次授权并迁回。JIT 引导不受 HOME 影响。
   const realHome = resolveOhosRealHome();
-  // 全盘权限快照（spec 08）：host/agent/Bash 经 env 继承自知文件访问面。此处早于
+  // 全盘权限快照（impl-04）：host/agent/Bash 经 env 继承自知文件访问面。此处早于
   // 首窗，桥文件可能尚未由 ArkTS 写入（按未授权报）；IPC watch 回调会刷新本值，
   // 之后拉起的子进程拿到纠正后的快照。
   process.env[ZCODE_OHOS_FULL_DISK_ACCESS_ENV_KEY] = readOhosFullDiskAccessGrantedSync()
     ? "1"
     : "0";
   const homeWritable = realHome ? isDirWritable(realHome) : false;
-  // 开发包数据根（spec 24）：标记存在才生效，正式包保持 {HOME}/.zcode。
+  // 开发包数据根（impl-08）：标记存在才生效，正式包保持 {HOME}/.zcode。
   let devRoot: string | null = null;
   // 追踪日志经 Electron 适配层进 hilog（tag Electron）：装机排障用，记录分支与
   // 关键 env。注意默认缓冲滚动极快，抓取配方见 specs/ohos-port/README.md（hilog -G 16M + -T Electron）。
@@ -93,7 +93,7 @@ export function bootstrapOhosRuntimeEnv(): void {
   // V8 JIT 引导必须尽早：沙箱默认禁 RWX，未 prctl(SET_JITFORT) 前跑重负载 JS
   // 会 CodeRange 崩溃。加载 sqlite 绑定即触发该 prctl 并预热兼容层缓存。
   // Node 20 兼容接管（node:sqlite require 钩子 + Promise.withResolvers polyfill，
-  // specs/ohos-port/implemented/02 §14）先于 sqlite 预热安装，覆盖 main 静态图里的迟到取值。
+  // specs/ohos-port/impl/impl-03 §14）先于 sqlite 预热安装，覆盖 main 静态图里的迟到取值。
   installOhosNodeRuntimeCompat();
   try {
     loadNodeSqlite();
@@ -113,7 +113,7 @@ export function bootstrapOhosRuntimeEnv(): void {
   }
 
   // 登录 shell 快照刷新（异步落盘）：main 侧系统 zsh 可 exec（host 视图没有），
-  // 采集 rc 演算的完整环境；快照是 main/host/终端的唯一用户环境来源（spec 02）。
+  // 采集 rc 演算的完整环境；快照是 main/host/终端的唯一用户环境来源（impl-03）。
   if (realHome) {
     ohosLoginShellSnapshotReady = refreshOhosLoginShellSnapshot(realHome).then(
       (captured) => {
@@ -138,7 +138,7 @@ let ohosLoginShellSnapshotReady: Promise<boolean> | null = null;
 
 /**
  * 首个 host spawn 前等待快照（有界）。快照是唯一用户环境来源（不再静态重放兜底），
- * 首次启动必须等采集完成，否则 agent/终端拿到的 PATH 缺 rc 演算结果（spec 02）。
+ * 首次启动必须等采集完成，否则 agent/终端拿到的 PATH 缺 rc 演算结果（impl-03）。
  */
 export async function waitForOhosLoginShellSnapshot(timeoutMs = 4_000): Promise<boolean> {
   const ready = ohosLoginShellSnapshotReady;

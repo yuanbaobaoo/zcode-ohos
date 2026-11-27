@@ -1,4 +1,4 @@
-/** 语音输入入口的显示与可用性；缺麦克风后端时入口仍显示但禁用（spec 02）。 */
+/** 语音输入入口的显示与可用性；缺麦克风后端时入口仍显示但禁用（impl-03）。 */
 export interface VoiceInputAvailabilityInput {
   /** 桌面本机才提供语音入口；手机远控关闭。 */
   enabled: boolean;

@@ -243,7 +243,7 @@ export function createSettingServiceWithMigrations(dependencies: SettingServiceD
 } {
   // 原因：每次 IO 动态读 HOME 会让旧异步投影写进后来实例的目录。
   // 在实例创建时取值，既支持测试/Host 注入，也让读取、文件锁与替换始终同源。
-  // 跟随数据根（spec 24）：dev 包写 ~/.zcode-dev/v2，正式包写 ~/.zcode/v2。
+  // 跟随数据根（impl-08）：dev 包写 ~/.zcode-dev/v2，正式包写 ~/.zcode/v2。
   // 桌面 e2e 的独立 home 覆盖仍优先，避免测试实例写到真实 HOME。
   const desktopHomeDir = process.env.ZCODE_DESKTOP_HOME_DIR?.trim();
   const settingsFile = desktopHomeDir

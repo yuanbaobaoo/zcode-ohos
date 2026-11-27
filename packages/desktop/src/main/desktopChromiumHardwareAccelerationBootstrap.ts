@@ -6,7 +6,7 @@ interface ChromiumHardwareAccelerationApp {
   disableHardwareAcceleration(): void;
 }
 
-// 设置文件跟随数据根（spec 24）：OHOS dev 包的数据根不是 {HOME}/.zcode，
+// 设置文件跟随数据根（impl-08）：OHOS dev 包的数据根不是 {HOME}/.zcode，
 // 固定 home 路径会静默忽略该包自己的「Chromium 硬件加速」设置。
 export function resolveChromiumHardwareAccelerationSettingsFile(
   dataRoot: string = getZCodeDataRootDir(),

@@ -68,7 +68,7 @@ export function OccupationOnboarding({
   const [mode, setMode] = useState<InterfaceMode | null>(savedInterfaceMode);
   const [step, setStep] = useState<0 | 1 | 2 | 3>(0);
   const preferences = step === 2;
-  // 鸿蒙第 4 步「系统权限」（spec 08）：能力合同驱动显隐，非 OHOS 完全无此步。
+  // 鸿蒙第 4 步「系统权限」（impl-04）：能力合同驱动显隐，非 OHOS 完全无此步。
   const ohosFullDiskAccess = useOhosFullDiskAccessStatus(platform);
   const showOsStep = Boolean(ohosFullDiskAccess?.supported && platform.requestOhosFullDiskAccess);
   const requestOnboardingDialog = useZCodeStore((state) => state.requestOnboardingDialog);
@@ -113,7 +113,7 @@ export function OccupationOnboarding({
       });
     }
   }, [captureEnd, intl, onboardingRecord, platform, setRequested]);
-  // 各步标题/描述的 i18n key（鸿蒙第 4 步见 spec 08）。
+  // 各步标题/描述的 i18n key（鸿蒙第 4 步见 impl-04）。
   const { titleKey: stepTitleKey, descriptionKey: stepDescriptionKey } =
     getOccupationStepKeys(step);
   useEffect(() => {
@@ -173,7 +173,7 @@ export function OccupationOnboarding({
   const [latestEntry, setLatestEntry] = useState<OnboardingRecordEntry | null>(null);
   // 预填异步后到时不得覆盖用户已经做出的选择。
   const userEditedRef = useRef(false);
-  // 偏好页「跳过」后仍要走鸿蒙页（spec 08）：记住跳过语义，末页完成时按跳过保存。
+  // 偏好页「跳过」后仍要走鸿蒙页（impl-04）：记住跳过语义，末页完成时按跳过保存。
   const preferencesSkippedRef = useRef(false);
   useEffect(() => {
     if (!onboardingRecord) return;
@@ -192,7 +192,7 @@ export function OccupationOnboarding({
   }, [onboardingRecord, userId]);
   const markUserEdited = () => {
     userEditedRef.current = true;
-    // 用户任何主动编辑都取消「偏好按跳过记录」的语义（spec 08）。
+    // 用户任何主动编辑都取消「偏好按跳过记录」的语义（impl-04）。
     preferencesSkippedRef.current = false;
   };
 
@@ -321,7 +321,7 @@ export function OccupationOnboarding({
                       status={ohosFullDiskAccess}
                       saving={saving}
                       // 触发授权引导链路；面板 API 失败自动落到系统设置页，
-                      // 返回后状态经轮询回流刷新（spec 08）。
+                      // 返回后状态经轮询回流刷新（impl-04）。
                       onRequest={() => platform.requestOhosFullDiskAccess?.()}
                     />
                   ) : step === 1 ? (
@@ -396,7 +396,7 @@ export function OccupationOnboarding({
                 </div>
                 <OnboardingActionFooter
                   saving={saving}
-                  // 只有 OHOS 鸿蒙页作为末页时不显示「跳过」（spec 08）；非 OHOS 偏好页
+                  // 只有 OHOS 鸿蒙页作为末页时不显示「跳过」（impl-04）；非 OHOS 偏好页
                   // 仍是末页，跳过按钮保持原「按未选择保存」语义，不能一并隐藏。
                   showSkip={!showOsStep || step < 3}
                   skipLabel={t("skip")}
@@ -407,7 +407,7 @@ export function OccupationOnboarding({
                   onSkip={() => {
                     markUserEdited();
                     if (step === 2 && showOsStep) {
-                      // 偏好页跳过仍要继续走鸿蒙页，末页完成时按跳过语义保存（spec 08）。
+                      // 偏好页跳过仍要继续走鸿蒙页，末页完成时按跳过语义保存（impl-04）。
                       preferencesSkippedRef.current = true;
                       setStep(3);
                     } else if (preferences) void save(true);
@@ -418,7 +418,7 @@ export function OccupationOnboarding({
                     }
                   }}
                   onPrimary={() => {
-                    // 鸿蒙设备偏好页后还有系统权限页（spec 08），末步才保存；
+                    // 鸿蒙设备偏好页后还有系统权限页（impl-04），末步才保存；
                     // 偏好页跳过后从鸿蒙页完成时按跳过语义记录偏好。
                     const lastStep = showOsStep ? 3 : 2;
                     if (step < lastStep) setStep(step === 0 ? 1 : step === 1 ? 2 : 3);

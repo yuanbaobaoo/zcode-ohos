@@ -33,7 +33,7 @@ describe("resolveOhosSpawnableNodeExecPath", () => {
     expect(resolveOhosSpawnableNodeExecPath("/bundle/electron", "darwin")).toBe("/bundle/electron");
   });
 
-  it("ohos 上按 PATH 探测到可执行 node 时替换 execPath（bundle 树 ELF 无执行位，spec 03）", () => {
+  it("ohos 上按 PATH 探测到可执行 node 时替换 execPath（bundle 树 ELF 无执行位，impl-04）", () => {
     const dir = mkdtempSync(join(tmpdir(), "ohos-node-"));
     const nodePath = createExecutableNode(dir);
     process.env.PATH = `${dir}:/usr/bin`;

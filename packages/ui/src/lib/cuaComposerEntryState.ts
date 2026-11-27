@@ -28,7 +28,7 @@ export interface CuaComposerEntryInputs {
   macLocalDesktop: boolean;
   /** Windows 本地桌面。 */
   windowsLocalDesktop: boolean;
-  /** OHOS 本地桌面（spec 13）：与 Windows 一样只依赖插件开关，不读 Helper 权限。 */
+  /** OHOS 本地桌面（impl-06）：与 Windows 一样只依赖插件开关，不读 Helper 权限。 */
   ohosLocalDesktop: boolean;
   /** 设置页「在输入框显示电脑操作按钮」已关闭（内部 hidden 态）。 */
   hiddenBySettings: boolean;

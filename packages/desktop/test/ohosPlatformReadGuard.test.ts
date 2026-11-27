@@ -1,7 +1,7 @@
-// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md（M5）
+// spec：specs/ohos-port/impl/impl-11-平台适配治理与不变量.md（M5）
 // 平台身份守卫：OHOS 适配面不允许直接读 `process.platform` 做分支，只能把 platform 作为
 // **默认参数**接收（可测、可注入），否则又会回到"进程换了宿主二进制就整层失效"的老路
-// （spec 15 背景：MCP 子进程 platform 报 linux 导致 CUA 全链路不可用）。
+// （impl-11 背景：MCP 子进程 platform 报 linux 导致 CUA 全链路不可用）。
 //
 // 允许的两种形态：
 //   1) 默认参数：`platform: NodeJS.Platform | string = process.platform`

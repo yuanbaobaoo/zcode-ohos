@@ -399,13 +399,13 @@ export const PlatformChannels = {
   StorageScanProgress: "zcode:storage-scan-progress",
   /** Renderer → Main：打开外部 URL（用于 OAuth 跳转浏览器） */
   OpenExternal: "zcode:open-external",
-  /** Renderer → Main：查询 OHOS「访问全盘文件」授权状态（spec 08） */
+  /** Renderer → Main：查询 OHOS「访问全盘文件」授权状态（impl-04） */
   OhosFullDiskAccessStatus: "zcode:ohos-full-disk-access-status",
   /** Main → Renderer：OHOS 全盘授权状态变化（ArkTS 桥文件 watch 推送） */
   OhosFullDiskAccessChanged: "zcode:ohos-full-disk-access-changed",
   /** Renderer → Main：请求拉起 OHOS 全盘授权面板（main 落请求文件，ArkTS 前台消费） */
   OhosFullDiskAccessRequest: "zcode:ohos-full-disk-access-request",
-  /** Renderer → Main：查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（spec 13） */
+  /** Renderer → Main：查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（impl-06） */
   OhosComputerControlStatus: "zcode:ohos-computer-control-status",
   /** Main → Renderer：辅助操作授权状态变化（ArkTS status.json watch 推送） */
   OhosComputerControlChanged: "zcode:ohos-computer-control-changed",

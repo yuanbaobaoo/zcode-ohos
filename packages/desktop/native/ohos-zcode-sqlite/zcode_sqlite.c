@@ -22,7 +22,7 @@ typedef struct {
   sqlite3_stmt *stmt;
   /* node:sqlite 的 setReadBigInts 是语句级语义；曾经放在 database 上，
    * 迁移备份对一条语句开启后整条连接所有整数都变 BigInt，sessions-index 的
-   * JSON 编码随即抛 "Do not know how to serialize a BigInt"（spec 21）。
+   * JSON 编码随即抛 "Do not know how to serialize a BigInt"（impl-10）。
    * 必须 per-statement，默认 0。 */
   int read_bigints;
 } zcode_statement_t;

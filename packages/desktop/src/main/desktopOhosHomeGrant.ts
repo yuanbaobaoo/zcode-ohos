@@ -1,4 +1,4 @@
-// OHOS 用户目录授权：home 不可写时首窗就绪后弹一次目录授权，成功即迁回真实 home（spec 08）。
+// OHOS 用户目录授权：home 不可写时首窗就绪后弹一次目录授权，成功即迁回真实 home（impl-04）。
 
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -84,7 +84,7 @@ export async function ensureOhosHomeGrant(logger: {
     process.env.HOME = realHome;
     process.env.ZCODE_DATA_BASE_DIR = realHome;
     process.env.ZCODE_HOME = join(realHome, ".zcode");
-    // 开发包迁回后仍用自己的数据根（spec 24）。
+    // 开发包迁回后仍用自己的数据根（impl-08）。
     const devRoot = applyOhosDevDataRootEnv(realHome);
     delete process.env.ZCODE_OHOS_HOME_GRANT_PENDING;
     logger.info(

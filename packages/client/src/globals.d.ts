@@ -275,13 +275,13 @@ declare global {
       canOpenCommunity(locale: Locale): Promise<boolean>;
       /** 在系统文件管理器中打开指定路径 */
       openInFileManager(path: string): Promise<{ success: boolean; error?: string }>;
-      /** 查询 OHOS「访问全盘文件」授权状态（spec 08） */
+      /** 查询 OHOS「访问全盘文件」授权状态（impl-04） */
       getOhosFullDiskAccessStatus(): Promise<OhosFullDiskAccessStatus>;
       /** 订阅 OHOS 全盘授权状态变化，返回 disposer */
       onOhosFullDiskAccessChanged(handler: (status: OhosFullDiskAccessStatus) => void): () => void;
       /** 请求拉起 OHOS 全盘授权面板（main 落请求文件，ArkTS 前台消费） */
       requestOhosFullDiskAccess(): void;
-      /** 查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（spec 13） */
+      /** 查询 OHOS「辅助操作」(CONTROL_DEVICE) 授权状态（impl-06） */
       getOhosComputerControlStatus(): Promise<OhosComputerControlStatus>;
       /** 订阅 OHOS 辅助操作授权状态变化，返回 disposer */
       onOhosComputerControlChanged(

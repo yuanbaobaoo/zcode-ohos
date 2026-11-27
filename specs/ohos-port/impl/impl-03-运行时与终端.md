@@ -1,9 +1,9 @@
-# 02 运行时架构与适配层
+# impl-03 运行时与终端
 
 > 状态：已实现 · 本文是运行时适配点的**唯一**目录；每个适配点都包含实现在哪、为什么这么做
 
 每条适配都按同样的顺序写：**平台约束 → 我们的做法 → 注意什么**。平台为什么长这样，见
-[03](./03-平台权限与系统约束.md)；哪些功能在鸿蒙上直接不可用，见 [21](./21-上游能力可用性清单.md)。
+[impl-04](impl-04-权限文件与凭据.md)；哪些功能在鸿蒙上直接不可用，见 [impl-10](impl-10-上游能力与鸿蒙新增.md)。
 
 ## 进程模型
 
@@ -17,7 +17,7 @@ HAP（io.github.yuanbaobaoo.zcode）
          │   └─ agent CLI = 进程内 Worker（worker_threads 跑 zcode.cjs）
          └─ 终端会话经 MessagePort 转发给 terminal broker（Host 不持有 shell）
 
-     :cua（CuaHelperAbility，按需拉起）= CUA 执行端，见 13
+     :cua（CuaHelperAbility，按需拉起）= CUA 执行端，见 impl-06
 ```
 
 ## 适配点
@@ -244,11 +244,11 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
 - 事实：`packages/desktop/src/preinstalled-tools/catalog.json` 只登记了 darwin/arm64（五个工具），
   `loadPreinstalledToolsCatalog` 按 `process.platform/arch` 解析后是空的，安装与回收流程走不到，
   main 的预装工具进程也不会去碰 `child_process`。
-- UI：帮助菜单的「预装工具」入口按 `platform.isOhos` 置灰（见 [21](./21-上游能力可用性清单.md) 的 B 档）。
+- UI：帮助菜单的「预装工具」入口按 `platform.isOhos` 置灰（见 [impl-10](impl-10-上游能力与鸿蒙新增.md) 的 B 档）。
   2026-11-24 决策当前不适配、不排期，保持置灰。
 - 后续风险：上游补齐 linux 目标后，如果清单里出现 `linux/arm64`，必须先给 main 域的调用点加
-  `isOhosRuntime()` 短路，再按 [15](./15-平台适配治理与不变量.md) 的检查清单登记。
-- 决策记录：见 [23-预装工具与文档环境适配.md](../planned/23-预装工具与文档环境适配.md)。当前不要新增 OHOS
+  `isOhosRuntime()` 短路，再按 [impl-11](impl-11-平台适配治理与不变量.md) 的检查清单登记。
+- 决策记录：见 [defer-02 预装工具与文档环境](../defer/defer-02-预装工具与文档环境.md)。当前不要新增 OHOS
   catalog 目标、预装资源、签名或文档转换代码；未来重启前先重新核对上游合同。
 
 ### 21. 语音与凭据
@@ -257,11 +257,11 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
   `supportsMicrophoneCapture` 都为 true），识别走 zcode-server 的 ASR realtime。麦克风授权由
   ArkWeb 在 `getUserMedia` 时经适配层 `PermissionManagerAdapter`（`'microphone' →
 ohos.permission.MICROPHONE`）触发，应用侧只需在 `module.json5` 声明这个 user_grant 权限。
-  失败路径见 [17](./17-语音输入.md)。
+  失败路径见 [impl-09](impl-09-投送与语音输入.md)。
 - 凭据主密钥：上游用的 `@napi-rs/keyring` 没有 OHOS 产物。Main 是唯一访问者，主密钥存系统资产库
   Asset Store；随包 NAPI 绑定 `ohos_asset_keyring.node` 与 sqlite 同布局、双份复制。资产库不可用时
   回退同目录 0600 私钥文件并打 warn，登录不会因此保存失败。密钥别名按凭据文件路径摘要隔离数据根。
-  细节见 [16](./16-凭据安全存储.md)。
+  细节见 [impl-04](impl-04-权限文件与凭据.md)。
 
 ### 22. 内置浏览器控制（Browser Use）
 
@@ -270,7 +270,7 @@ ohos.permission.MICROPHONE`）触发，应用侧只需在 `module.json5` 声明�
   `BrowserEmbeddedAbility`（embeddedUI），`<webview>` 可挂载。
 - 约束一（socket 目录）：`node_repl` 的浏览器代理监听 `znrb-*.sock`，必须与 `znr`（bootstrap
   broker）、`znrc`（CUA broker）同规则落 `ZCODE_OHOS_SOCKET_DIR`（el2 tmp）。真实 home 上
-  AF_UNIX 路径型 bind 被系统拦截（spec 03），固定用 `tmpdir()` 会 bind 失败但内核仍拿到该
+  AF_UNIX 路径型 bind 被系统拦截（impl-04），固定用 `tmpdir()` 会 bind 失败但内核仍拿到该
   socketPath，浏览器控制只报“连接套接字不存在”（真机实证）。
 - 约束二（截图）：CDP `Page.captureScreenshot` 在端口上触发原生 SIGTRAP——Chromium 144 的
   `RenderWidgetHostImpl::GetSnapshotFromBrowser` 两个 `fromSurface` 分支都会崩，page 与 webview
@@ -294,4 +294,8 @@ ohos.permission.MICROPHONE`）触发，应用侧只需在 `module.json5` 声明�
   走同一 `app-quit`/`disposeHostProcess` 流程）。托盘模板在 ohos 下不再提供自己的 quit，
   否则菜单出现两个“退出”；win/linux 仍由托盘模板提供。
 - 验证：2026-11-24 用 GLM-5.3-Flash 完成打开页面、读正文、输入、点击、截图（1280×720）；
-  详见 [21](./21-上游能力可用性清单.md) 的真机验证记录。
+  详见 [impl-10](impl-10-上游能力与鸿蒙新增.md) 的真机验证记录。
+
+## 已知限制
+
+- **resfile/bundle 内工具没有执行位**：`rg` / `bfs` / `ugrep` 等随包工具在 HAP 内无法直接 `execve`；agent Bash 里调用会报 permission denied，临时用 `/bin/grep`、`/usr/bin/find` 或 harmonybrew 工具替代。根治（staging 补执行位 / 打包器统一加执行位）见 [plan-01](../plan/plan-01-待实施与路线图.md) §5。

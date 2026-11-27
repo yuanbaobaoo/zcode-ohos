@@ -1291,7 +1291,7 @@ export class ZCodeAgentProcessManager {
             signal: admissionSignal,
           })
         : undefined;
-    // OHOS：应用域 exec 被 MAC 拦，Agent 以进程内 Worker 运行（spec 02）。
+    // OHOS：应用域 exec 被 MAC 拦，Agent 以进程内 Worker 运行（impl-03）。
     const child = effectiveCommand.inProcessWorker
       ? spawnOhosAgentWorker(
           effectiveCommand,

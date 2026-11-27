@@ -1,4 +1,4 @@
-// OHOS 全盘文件一次性引导（spec 08）：未授权弹一次即持久化，常驻入口在设置页。
+// OHOS 全盘文件一次性引导（impl-04）：未授权弹一次即持久化，常驻入口在设置页。
 // 独立定位卡片不依赖 ToastHost（上游删除了 bottom-right 位置栈）。
 
 import { useEffect, useState, type ReactNode } from "react";
@@ -26,7 +26,7 @@ export function OhosFullDiskAccessPrompt(props: { platform: IPlatformService }):
   const request = platform.requestOhosFullDiskAccess;
   useEffect(() => {
     const query = platform.getOhosFullDiskAccessStatus;
-    // 非 Desktop-OHOS：接口缺席即不出现（spec 08）。
+    // 非 Desktop-OHOS：接口缺席即不出现（impl-04）。
     if (!query || !request) {
       setShouldRender(false);
       return;

@@ -52,7 +52,7 @@ function currentRuntime(): McpNodeFallbackRuntime {
   };
 }
 
-// OHOS 真机（spec 03）：bundle 树 ELF 一律无执行位，子进程 execve process.execPath
+// OHOS 真机（impl-04）：bundle 树 ELF 一律无执行位，子进程 execve process.execPath
 // （electron stub）必 EACCES，官方 stdio MCP server 因此全部 spawn 失败。真机唯一可执行
 // 的 node 来自用户环境（harmonybrew/HiShell，已在 PATH），探测顺序：显式 env > PATH >
 // home 已知布局；找不到时维持 execPath 原值 fail-closed（行为与修复前一致）。

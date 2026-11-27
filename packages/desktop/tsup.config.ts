@@ -21,7 +21,7 @@ const buildTimeConfigDefines = createBuildTimeConfigDefines(
 
 const buildMetadata = getBuildMetadata();
 
-// OHOS 兼容（specs/ohos-port/implemented/02 §14）：上游 v3.16.1 起有业务文件直接静态
+// OHOS 兼容（specs/ohos-port/impl/impl-03 §14）：上游 v3.16.1 起有业务文件直接静态
 // import "node:sqlite"（sqlite-migrations、localUsageEvidence 等），OHOS Electron
 // （Node 20.18.1）无该 builtin，且 ESM 产物的静态 import 无法运行期拦截。
 // main/host/scheduler 构建把 node:sqlite 统一重写到 shared 的惰性 shim；
@@ -453,7 +453,7 @@ export default defineConfig([
     define: createSharedDefines(),
     esbuildOptions(options) {
       applyDesktopTsupEsbuildSecurityOptions(options);
-      // 扩展进程同样内联 @zcode/shared/rpc，node:sqlite 必须走同一惰性 shim（spec 02 §14）。
+      // 扩展进程同样内联 @zcode/shared/rpc，node:sqlite 必须走同一惰性 shim（impl-03 §14）。
       options.plugins = [...(options.plugins ?? []), ohosNodeSqliteRewritePlugin];
       options.chunkNames = "extension-host/chunk-[hash]";
     },

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 交叉编译 HMDFS link() 垫层（OHOS aarch64，规格见 specs/ohos-port/implemented/03）。
+# 交叉编译 HMDFS link() 垫层（OHOS aarch64，规格见 specs/ohos-port/impl/impl-04）。
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 

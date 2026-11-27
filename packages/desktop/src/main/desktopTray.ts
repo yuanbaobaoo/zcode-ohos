@@ -15,7 +15,7 @@ let rebuildDesktopTrayContextMenu: (() => void) | null = null;
 
 export function resolveDesktopTrayIconPath(platform: NodeJS.Platform = process.platform) {
   // OHOS 状态栏托盘同样只接受 PNG；icon.png 由 HAP 资源目录提供，app.isPackaged 恒 false
-  // 不能用于判定（spec 02）。优先用 resourcesPath 内的成品图标。
+  // 不能用于判定（impl-03）。优先用 resourcesPath 内的成品图标。
   if (isOhosRuntime(platform)) {
     return join(process.resourcesPath, "icon.png");
   }

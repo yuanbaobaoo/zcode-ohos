@@ -52,7 +52,7 @@ export function resolveOhosAgentWorkerCommand(input: {
 export function getOhosAgentWorkerResourceLimits():
   | { maxOldGenerationSizeMb: number; maxYoungGenerationSizeMb: number }
   | undefined {
-  // 15MB+ bundle 的解析编译 + sqlite 初始化会压垮默认 V8 堆（spec 02）。
+  // 15MB+ bundle 的解析编译 + sqlite 初始化会压垮默认 V8 堆（impl-03）。
   return isOhosRuntime()
     ? { maxOldGenerationSizeMb: 2048, maxYoungGenerationSizeMb: 256 }
     : undefined;
@@ -92,7 +92,7 @@ export function spawnOhosAgentWorker(
     // 以 "spawn" 事件触发 runtime lifecycle "available"（任务列表索引依赖）。
     adapter.emit("spawn");
   });
-  // worker stderr 是 CLI 唯一实时诊断通道；协议 stdout 污染曾靠它定位（spec 02）。
+  // worker stderr 是 CLI 唯一实时诊断通道；协议 stdout 污染曾靠它定位（impl-03）。
   worker.stderr?.on("data", (chunk: Buffer) => {
     const text = chunk.toString("utf8").trim();
     if (text) log("ZCode agent worker stderr", { pid: state.pid, text: text.slice(0, 500) });

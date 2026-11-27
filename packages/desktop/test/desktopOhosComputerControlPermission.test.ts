@@ -1,4 +1,4 @@
-// spec：specs/ohos-port/implemented/13-本机电脑控制.md —— 桥文件解析容错（fail-closed 同 spec 08）
+// spec：specs/ohos-port/impl/impl-06-本机电脑控制.md —— 桥文件解析容错（fail-closed 同 impl-04）
 import { describe, expect, it } from "vitest";
 import {
   parseOhosComputerControlPermission,
@@ -27,7 +27,7 @@ describe("parseOhosComputerControlPermission", () => {
   });
 });
 
-// 聚合门禁（spec 13/15）：granted 恒等于两权限全部授予，旧版只有 permission 字段时退化兼容。
+// 聚合门禁（impl-06/impl-11）：granted 恒等于两权限全部授予，旧版只有 permission 字段时退化兼容。
 describe("parseOhosComputerControlStatus", () => {
   it("ArkTS 实际写出的两字段 permissions 判为 granted（回归：曾按四项判死）", () => {
     expect(

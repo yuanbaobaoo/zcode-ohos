@@ -1,13 +1,13 @@
-# 13 本机电脑控制（CUA）
+# impl-06 本机电脑控制（CUA）
 
 > 状态：已实现（真机验证 2026-11-27）· 执行端：随包 ArkTS HAR，跑在独立 `:cua` 进程
-> 上游接口：`computer-use` 工具面；本文是该能力在鸿蒙上的**唯一**规格（原 25/26/27/28 已并入）
+> 上游接口：`computer-use` 工具面；本文是该能力在鸿蒙上的**唯一**规格
 
 ZCode 在鸿蒙本机上做 Computer Use：截图、点击/拖拽/滚动、输入、按键、窗口与应用状态、跨应用拉起、帧流录屏，并在屏幕上显示 Agent 指针。
 
 - 执行端是随包的 **ArkTS 服务**（`ohos/cua` HAR），不经 hdcd，也不需要开发者模式。
 - 前提只有两个产品权限：**辅助操作**（`CONTROL_DEVICE`）+ **截屏**（`CUSTOM_SCREEN_CAPTURE`）。
-- 控制发生在**真实屏**（`displayId = 0`）；虚拟屏 + PiP 已于 2026-11-27 删除，理由见 [15](./15-平台适配治理与不变量.md)。
+- 控制发生在**真实屏**（`displayId = 0`）；虚拟屏 + PiP 已于 2026-11-27 删除，历史与重启条件见 [defer-01](../defer/defer-01-虚拟屏与虚拟桌面.md)。
 
 ## 1 目标与非目标
 
@@ -81,7 +81,7 @@ CUA HAR 的边界：不 import `EntryAbility`、workspace、项目/会话 UI、E
   - 缺截屏 → 跳应用信息页（`application_info_entry`）。该页同时有「截屏」「辅助操作」两个开关；PC 上 `requestPermissionsFromUser` 对截屏是一秒拒，`openPermissionOnSetting` 也不会为它弹面板。
   - 只缺辅助操作（manual_settings）→ 用 `openPermissionOnSetting` 打开专用设置页；不可用时回退应用信息页。
   - 分流必须落到真有对应开关的页面。截屏已授权时不要打开辅助操作页——`SelectedResult.GRANTED=1` 不弹任何界面，用户看到的就是「点了没反应」。
-  - `requestPermissionOnSetting` 只接受 user_grant，传 manual_settings 必报 `12100014`，不用它（见 [03](./03-平台权限与系统约束.md)）。
+  - `requestPermissionOnSetting` 只接受 user_grant，传 manual_settings 必报 `12100014`，不用它（见 [impl-04](impl-04-权限文件与凭据.md)）。
 - **启动不弹任何授权框**：应用启动、状态回流、权限变化都不弹，只在用户点「去开启」时才跳设置页。
 - **权限丢了要回收**：`useOhosCuaPermissionReconcile` 在 App 挂载时读一次状态；缺一个权限且插件仍启用 → `setEnabled(false)` 加 toast，开关回到关闭。权限恢复不会自动重开。
 - **录屏不需要第三个权限**：帧流复用截屏权限，不声明 `CUSTOM_SCREEN_RECORDING`。
@@ -180,7 +180,7 @@ Agent stop / reset
 ## 10 安全边界
 
 - 桥目录在应用沙箱内，只有应用自己读写；token 每次启动重新生成，ArkTS 校验通过才执行。
-- 设备调试由 agent 走 `hdc-direct` CLI；CUA 仍是唯一能改设备状态的产品通道（[15](./15-平台适配治理与不变量.md)）。
+- 设备调试由 agent 走 `hdc-direct` CLI；CUA 仍是唯一能改设备状态的产品通道（[impl-11](impl-11-平台适配治理与不变量.md)）。
 - 截图、录屏、指针都不越出应用沙箱；模型只拿到当次的 base64 或路径。
 
 ## 11 验收
@@ -197,10 +197,80 @@ Agent stop / reset
 | 独立进程                     | `ps` 见 `…:cua`，stop 后消失                 | `ps: o.zcode.dev:cua`、`CuaHelperAbility onDestroy`             |
 | 启动                         | 不弹任何授权框                               | 冷启动日志里没有权限请求                                        |
 
-## 12 相关
+## 12 自动化链路与排查
 
-- 权限与 API 语义：[03](./03-平台权限与系统约束.md)
-- 不变量与已否决方案（虚拟屏 / 虚拟桌面）：[15](./15-平台适配治理与不变量.md)
-- 设备通道：[11](./11-设备通道.md)
-- 故障排查：[14](./14-Agent自动化链路故障排查.md)
-- 待修与收尾：[29](../planned/29-待实施与路线图.md)
+Agent 的自动化能力是一条多层链路，任何一层断开都表现为「Agent 说做不了」，但根因完全不同：
+
+```text
+模型
+ └ mcp__node_repl__js（MCP 工具）
+    └ node_repl host 进程（stdio MCP server）
+       └ cua-broker（UDS + token，socket 落 ZCODE_OHOS_SOCKET_DIR）
+          └ OhosComputerUseRuntime（packages/zcode-cua/ohos-computer-use.js）
+             └ 文件桥 → :cua 进程（cua HAR 的 ComputerControlService）
+                └ screenshot / inputEventClient / startAbility / TYPE_FLOAT 指针
+
+旁路（调试/部署，不依赖 MCP）：
+  agent Bash 的 hdc-direct（随包 CLI，TCP target）
+```
+
+CUA 的每一层都经由 `mcp__node_repl__js`；该工具缺席时，技能加载、插件开关、权限授予全部正常也无济于事。
+
+### 12.1 症状速查
+
+| 症状                                                   | 根因                                                                        | 处置                                                                               |
+| ------------------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| MCP 面板全红「MCP 进程启动失败」，`ps` 无 `server.mjs` | bundle 树 ELF 无执行位 → `execve` EACCES                                    | 已修：`resolveOhosSpawnableNodeExecPath`                                           |
+| 会话工具面无 `mcp__node_repl__js`（面板可能绿）        | ① 同上；② MCP 服务器启动晚于本轮工具表生成                                  | ① 已修；② 下一轮 `initializeMcp` 会补注册；持续缺失按 §12.2 取证                   |
+| Agent 在 Bash 里翻 socket、自造 bridge                 | 没拿到 `mcp__node_repl__js`，退化为旁路探索                                 | 修上一条即消失；别按它猜的路径排查                                                 |
+| 开关能开，但会话里没有 `agent.computerUse` 工具        | 插件未启用，或 `node_repl` 宿主没注册（Browser Use 与 Computer Use 都关时） | 查插件启用态与 `ps` 里的 `server.mjs`；见本文 §2                                   |
+| 截图 `unavailable`                                     | 权限被撤销 / 截屏 API 失败                                                  | 查 `checkScreenCapturePermission` 日志                                             |
+| 录屏 0 帧                                              | 截屏失败 / 权限撤销                                                         | 先验证单张截图；帧流复用截屏权限                                                   |
+| CUA 报 "runtime bridge is unavailable"                 | ① runtime 标记被 env 清洗；② broker UDS 落真实 home 被拦                    | 已修：`ZCODE_OHOS_CUA_RUNTIME` + `ZCODE_OHOS_SOCKET_DIR`                           |
+| 模型说 "no window bound"，转去 `list_windows`          | `list_apps` 只给内置候选（公开 SDK 无法枚举应用）                           | 已修：`list_apps` 明示「非完整列表」+ `get_app_state(appRef)` 透明拉起             |
+| 应用启动后开关仍 ON、权限其实已撤销                    | 插件启用态持久化                                                            | 已修：`useOhosCuaPermissionReconcile` 启动回收（见本文 §3）                        |
+| 工具能执行但屏幕上没有指针                             | 指针窗口依赖 `SYSTEM_FLOAT_WINDOW` ACL；20s 空闲后会隐藏                    | 查 hilog `cursor overlay unavailable`；确认 dev Profile 的 `allowed-acls` 含该权限 |
+| CUA 首次调用超时 / `helper_unavailable`                | `:cua` 没被拉起，或 token 未生成                                            | 看 `start.request` 是否被消费、`CuaHelperAbility onCreate` 与 `bridge ready`       |
+
+### 12.2 取证工具箱（按可靠性）
+
+| 工具                                                                                | 用途                            | 注意                                                                    |
+| ----------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| `ps -ef \| grep 'server.mjs'`                                                       | 最硬证据：MCP 是否真的 spawn    | 比面板可信；进程活着 = spawn 修复生效                                   |
+| `ps -ef \| grep ':cua'`                                                             | CUA Helper 是否在跑             | 只有调用过 CUA 才会出现；stop 后应消失                                  |
+| `~/.zcode/cli/rollout/model-io-<sessionId>.jsonl`（开发态在 `cli/debug/`）          | 唯一能证明「模型发了什么」      | 区分模型能力问题与 harness 丢参                                         |
+| MCP 面板                                                                            | 服务器连接状态                  | 面板与故障排查走独立进程；面板绿 ≠ 会话工具面有                         |
+| `devecocli log --bundle-name io.github.yuanbaobaoo.zcode.dev --from 2m`             | 应用 hilog（含 main/host 转发） | 需 `DEVECO_CLI_CLT_PATH`；否则报 "DevEco Studio installation not found" |
+| `aa start … --ps zcode.selftest perm\|control\|screenshot\|record\|launch:<bundle>` | 免模型自检                      | 先 `aa force-stop`，否则不触发 onCreate                                 |
+| 应用内 Bash（让 Agent 执行）                                                        | 读应用命名空间 `~/.zcode/...`   | shell 域读不到应用命名空间；反之亦然                                    |
+
+### 12.3 复现与自检命令
+
+下例用 dev 包名；正式包去掉 `.dev`。
+
+```bash
+# MCP 与 CUA 进程是否真的起来
+hdc-direct shell "ps -ef | grep -E 'node .*server.mjs' | grep -v grep"
+hdc-direct shell "ps -ef | grep ':cua' | grep -v grep"
+
+# 免模型自检（先 force-stop）
+hdc-direct shell "aa force-stop io.github.yuanbaobaoo.zcode.dev"
+hdc-direct shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev --ps zcode.selftest screenshot"
+devecocli log --bundle-name io.github.yuanbaobaoo.zcode.dev --from 1m | grep -E "screenshot ok|record stopped|launch dispatched|bridge ready"
+```
+
+### 12.4 排查经验
+
+| 教训                 | 说明                                                                                                                                                         |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 先分类再归因         | 用 model-io 原文区分「模型没发工具 / 工具没注册 / 调用被拒」，别一上来就猜链路                                                                               |
+| 日志要分域           | hilog（系统 + main/host console）、应用命名空间里的文件（CLI/agent 结构化日志）、ArkTS 的 `ComputerControl` tag 是三套；拿错工具会得出「没有日志」的错误结论 |
+| 面板状态不是会话事实 | MCP 面板进程和会话 pool 不是一回事                                                                                                                           |
+| 模型额度会打断验证   | 额度用尽时改走进程表、面板、自检命令这些不依赖模型的证据                                                                                                     |
+
+## 13 相关
+
+- 权限与 API 语义：[impl-04](./impl-04-权限文件与凭据.md)
+- 设备通道与 `hdc-direct`：[impl-07](./impl-07-设备通道与调试.md)
+- 平台适配治理与不变量：[impl-11](./impl-11-平台适配治理与不变量.md)
+- 待实施与收尾：[plan-01](../plan/plan-01-待实施与路线图.md)

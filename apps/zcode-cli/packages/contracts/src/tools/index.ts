@@ -17,7 +17,7 @@ export * from "./webfetch.js";
 export * from "./agent.js";
 export * from "./skill.js";
 export * from "./todo.js";
-// OHOS 设备通道 schema（spec 11）。
+// OHOS 设备通道 schema（impl-07）。
 export * from "./automation.js";
 export * from "./off-peak.js";
 export * from "./plugin-discovery.js";

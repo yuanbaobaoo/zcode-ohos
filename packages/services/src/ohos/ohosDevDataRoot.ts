@@ -1,8 +1,8 @@
-// 开发包数据根（spec 24）：dev 身份由 HAP 内标记决定，读不到即正式包，行为不变。
+// 开发包数据根（impl-08）：dev 身份由 HAP 内标记决定，读不到即正式包，行为不变。
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-/** 应用沙箱文件根：真实 home 不可写时的数据落点（spec 02）。 */
+/** 应用沙箱文件根：真实 home 不可写时的数据落点（impl-03）。 */
 export const OHOS_SANDBOX_FILES = "/data/storage/el2/base/files";
 
 /** build-ohos --dev-identity 写进 resfile 组装副本的标记；正式包没有该文件。 */
@@ -17,7 +17,7 @@ export function hasOhosDevIdentity(markerPath: string = OHOS_DEV_IDENTITY_MARKER
 
 /**
  * 按 dev 身份写数据根/会话库 env 并返回数据根；正式包返回 null 且不改 env。
- * main 与 host 各调一次：appspawn 隔离下 host 不继承 main env（spec 02）。
+ * main 与 host 各调一次：appspawn 隔离下 host 不继承 main env（impl-03）。
  */
 export function applyOhosDevDataRootEnv(
   baseDir: string,

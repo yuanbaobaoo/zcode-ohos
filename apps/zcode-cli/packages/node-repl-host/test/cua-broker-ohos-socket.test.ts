@@ -1,5 +1,5 @@
-// spec：specs/ohos-port/implemented/15-平台适配治理与不变量.md —— CUA broker 的 socket 目录
-// 背景：OHOS 真实 home 拦截 AF_UNIX 路径型 bind（spec 03 平台事实），socket 必须落 host
+// spec：specs/ohos-port/impl/impl-11-平台适配治理与不变量.md —— CUA broker 的 socket 目录
+// 背景：OHOS 真实 home 拦截 AF_UNIX 路径型 bind（impl-04 平台事实），socket 必须落 host
 // 下发的 ZCODE_OHOS_SOCKET_DIR（el2 tmp）。曾经固定用 tmpdir()：bind 失败但 js cell 仍拿到
 // 一个不存在的 socketPath，SDK 只能报 "runtime bridge unavailable"（真机实证）。
 import { mkdtempSync, rmSync } from "node:fs";
@@ -50,7 +50,7 @@ posixOnly("node_repl CUA broker 的 socket 目录", () => {
     // （sun_path 上限，EINVAL），与产品行为无关；设备上的 socket 目录是 el2 短路径。
     tempDir = mkdtempSync(join(process.platform === "darwin" ? "/tmp" : tmpdir(), "zn-"));
     process.env.ZCODE_OHOS_SOCKET_DIR = tempDir;
-    // 权威信号：MCP 子进程的 platform 报 linux，身份由 host 注入的标记继承（spec 15）。
+    // 权威信号：MCP 子进程的 platform 报 linux，身份由 host 注入的标记继承（impl-11）。
     process.env.ZCODE_OHOS_RUNTIME = "1";
 
     const broker = createNodeReplCuaBroker({

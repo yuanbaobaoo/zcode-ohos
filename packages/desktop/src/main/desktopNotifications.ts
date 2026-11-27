@@ -60,7 +60,7 @@ function retainTaskNotification(notification: Notification) {
   if (oldestNotification) {
     activeTaskNotifications.delete(oldestNotification);
     // OHOS 系统通知归 DistributedNotificationService 所有、不随进程消亡（tapDismissed:false，
-    // 见 spec 02）；只删引用会把一条永久滞留的顶部栏图标留给用户。
+    // 见 impl-03）；只删引用会把一条永久滞留的顶部栏图标留给用户。
     closeTaskNotification(oldestNotification);
   }
 }
