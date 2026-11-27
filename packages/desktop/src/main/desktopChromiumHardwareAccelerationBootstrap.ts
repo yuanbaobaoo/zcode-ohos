@@ -1,15 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
+import { getZCodeDataRootDir } from "@zcode/services/node";
 
 interface ChromiumHardwareAccelerationApp {
   disableHardwareAcceleration(): void;
 }
 
+// 设置文件跟随数据根（spec 24）：OHOS dev 包的数据根不是 {HOME}/.zcode，
+// 固定 home 路径会静默忽略该包自己的「Chromium 硬件加速」设置。
 export function resolveChromiumHardwareAccelerationSettingsFile(
-  homePath: string = homedir(),
+  dataRoot: string = getZCodeDataRootDir(),
 ): string {
-  return join(homePath, ".zcode", "v2", "setting.json");
+  return join(dataRoot, "v2", "setting.json");
 }
 
 export function extractBootstrapChromiumHardwareAccelerationEnabled(rawValue: unknown): boolean {

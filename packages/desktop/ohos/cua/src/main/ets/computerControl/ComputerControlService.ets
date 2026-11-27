@@ -314,6 +314,8 @@ export class ComputerControlService {
   private cursorWindow: window.Window | undefined;
   private cursorWindowVisible: boolean = false;
   private cursorIdleTimer: number = -1;
+  // 指针是纯视觉能力：SYSTEM_FLOAT_WINDOW 缺失/窗口创建失败时只丢指针，不阻塞控制。
+  private cursorUnavailable: boolean = false;
   private lastShotWidth: number = 0;
   private lastShotHeight: number = 0;
   private lastDisplayWidth: number = 0;
@@ -540,12 +542,12 @@ export class ComputerControlService {
 
   // 枚举已安装应用**不可行**：bundleManager.getAllBundleInfo / queryAbilityInfo 在公开 SDK 里
   // 不存在（后者还需要 ohos.permission.GET_ABILITY_INFO 系统权限）。所以这里如实报"不支持"，
-  // 由 Node 侧回落桌面模型并提示用 `ohos_hdc shell "bm dump -a"` 查 bundle 名 —— 不编造列表。
+  // 由 Node 侧回落桌面模型并提示用 `hdc-direct shell "bm dump -a"` 查 bundle 名 —— 不编造列表。
   private listApps(): Object {
     const result: AppListResult = {
       apps: [],
       enumeration: 'unsupported',
-      reason: 'public bundle API cannot enumerate installed apps; query bundle names via ohos_hdc shell "bm dump -a"',
+      reason: 'public bundle API cannot enumerate installed apps; query bundle names via hdc-direct shell "bm dump -a"',
     };
     return result;
   }
@@ -1135,8 +1137,15 @@ export class ComputerControlService {
         this.cursorX = x;
         this.cursorY = y;
         this.cursorClicked = false;
-        if (displayId === 0) {
-          await this.moveCursorWindow(x, y);
+        if (displayId === 0 && !this.cursorUnavailable) {
+          try {
+            await this.moveCursorWindow(x, y);
+          } catch (err) {
+            // 指针窗口创建/移动失败（多为 SYSTEM_FLOAT_WINDOW ACL 缺失）不影响输入注入。
+            this.cursorUnavailable = true;
+            hilog.warn(0x0000, TAG, 'cursor overlay unavailable, continue without pointer: %{public}s',
+              JSON.stringify(err));
+          }
         }
         break;
       }
@@ -1201,6 +1210,7 @@ export class ComputerControlService {
         await sleep(Math.min(op.ms ?? 0, 10_000));
         break;
       case 'reset':
+        this.cursorUnavailable = false;
         await this.hideCursorWindow();
         break;
       default:

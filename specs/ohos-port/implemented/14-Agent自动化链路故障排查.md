@@ -26,7 +26,7 @@ Agent 的自动化能力是一条多层链路；任何一层断开都表现为"A
 | #   | 症状                                                   | 根因                                                                        | 状态 / 处置                                                                  |
 | --- | ------------------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | 1   | MCP 面板全红「MCP 进程启动失败」，`ps` 无 `server.mjs` | bundle 树 ELF 无执行位 → `execve` EACCES                                    | 已修：`resolveOhosSpawnableNodeExecPath`                                     |
-| 2   | 会话工具面无 `mcp__node_repl__js`（面板可能绿）        | ① 同 #1；② 15s 连接竞速、迟到不补注册                                       | ① 已修；② 开放问题（见 §5）                                                  |
+| 2   | 会话工具面无 `mcp__node_repl__js`（面板可能绿）        | ① 同 #1；② MCP 服务器启动晚于本轮工具表生成                                 | ① 已修；② 下一轮 `initializeMcp` 会补注册；持续缺失按 §5 排查                |
 | 3   | Agent 在 Bash 里翻 socket、自造 bridge                 | 没拿到 #2 的工具，退化为旁路探索                                            | 修 #2 即消失；别按它猜的路径排查                                             |
 | 4   | 开关能开，但会话里没有 `agent.computerUse` 工具        | 插件未启用，或 `node_repl` 宿主没注册（Browser Use 与 Computer Use 都关时） | 查插件启用态与 `ps` 里的 `server.mjs`；见 [13](./13-本机电脑控制.md) §2      |
 | 5   | `hdc-direct` 无 target / 端口漂移                      | `persist.hdc.port` 可能变化；hdcd 也可能仍在 `0.0.0.0:46273`                | 重读 `param get persist.hdc.port`；skill 里给了 `tconn` 配方                 |
@@ -69,13 +69,14 @@ Agent 的自动化能力是一条多层链路；任何一层断开都表现为"A
 
 | #   | 问题                     | 现状与修法                                                                                                                                                    |
 | --- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | 15s 连接竞速             | `initializeMcp` 用 15s 快照工具表，node_repl 迟到连接不会补注册。修法：宿主连接成功后主动递增 `toolListRevision`，或对 host MCP 用完整的连接预算              |
-| 2   | resfile 内工具没有执行位 | `rg` / `bfs` / `ugrep`，需要在 agent bundle 的 staging 侧解决                                                                                                 |
-| 3   | 打包侧根治               | 让安装器给 bundle 内 ELF 加执行位，要厂商支持                                                                                                                 |
-| 4   | hdc target 发现          | `ZCODE_HDC_TARGET` 由 host 注入；缺了就由 skill 回退 `param get persist.hdc.port`，仍失败再考虑 `/proc/net/tcp` 兜底（尚未做）                                |
-| 5   | CUA 端到端（模型级）     | 真屏路径的截图、指针、`:cua` 生命周期已用桥命令验证；模型级场景（发指令 → 工具链 → 真屏点击）在删掉虚拟屏后待复验（[29](../planned/29-待实施与路线图.md) §5） |
+| 1   | resfile 内工具没有执行位 | `rg` / `bfs` / `ugrep`，需要在 agent bundle 的 staging 侧解决                                                                                                 |
+| 2   | 打包侧根治               | 让安装器给 bundle 内 ELF 加执行位，要厂商支持                                                                                                                 |
+| 3   | hdc target 发现          | `ZCODE_HDC_TARGET` 由 host 注入；缺了就由 skill 回退 `param get persist.hdc.port`，仍失败再考虑 `/proc/net/tcp` 兜底（尚未做）                                |
+| 4   | CUA 端到端（模型级）     | 真屏路径的截图、指针、`:cua` 生命周期已用桥命令验证；模型级场景（发指令 → 工具链 → 真屏点击）在删掉虚拟屏后待复验（[29](../planned/29-待实施与路线图.md) §5） |
 
 ## 6 复现与验证命令
+
+下例用正式包名；dev 包把 `io.github.yuanbaobaoo.zcode` 换成 `io.github.yuanbaobaoo.zcode.dev`。
 
 ```bash
 export DEVECO_CLI_CLT_PATH=/Users/Shared/local/ohos/command-line-tools_26.0.0_Release

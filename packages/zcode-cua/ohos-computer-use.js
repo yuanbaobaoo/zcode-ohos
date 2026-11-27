@@ -502,7 +502,7 @@ function resolveAppRef(args) {
     throw invalidRequest(
       `app "${raw.name}" has no bundle alias on this platform; ` +
         `use one of ${CURATED_APPS.map((app) => app.bundle_id).join(", ")}, ` +
-        'or discover it with ohos_hdc shell: bm dump -a | grep <keyword>',
+        'or discover it with hdc-direct shell: bm dump -a | grep <keyword>',
     );
   }
   return { bundle_id: bundleId, name: raw.name ?? bundleId };
@@ -541,7 +541,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
           : status.permission === "needs-grant"
             ? "unknown"
             : "denied";
-      // capture 由 main 的 shots 子通道提供；首调前未知，成败后缓存（不为此付取屏成本）。
+      // capture 由 ArkTS 的 screenshot 通道提供；首调前未知，成败后缓存（不为此付取屏成本）。
       const screenRecording =
         captureState.last === "ready"
           ? "granted"
@@ -556,7 +556,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         // status.json 可能晚于首调写入；token 存在即服务已装配，避免误报 bridge 死亡。
         bridge_alive: status.bridgeAlive === true || tokenAlive,
         api_available: status.apiAvailable !== false,
-        note: "input injection needs accessibility granted; screenshots are served by the desktop capture channel",
+        note: "input injection needs accessibility granted; screenshots are served by the ArkTS screenshot bridge",
       });
     }
     case "stop_computer_control": {

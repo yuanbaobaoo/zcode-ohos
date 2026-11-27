@@ -488,7 +488,7 @@ export function bootstrapOhosHostUserShellEnv(): void {
   // 其 process.platform 报 "linux"。身份改由本标记跨解释器继承（agent / MCP 子进程 / Bash）。
   // ??= 让显式值优先，便于本地排查与测试。
   process.env[ZCODE_OHOS_RUNTIME_ENV_KEY] ??= "1";
-  // TMPDIR 只作用于 host（agent）与继承它的终端；平台 /tmp 不可写（spec 03）。
+  // TMPDIR 只作用于 host（agent）与继承它的终端；平台 /tmp 可写但跨进程共享、不随应用清理（spec 02/03）。
   const realHome = resolveOhosRealHome();
   const tmpDir = realHome ? ensureOhosTmpDir(realHome) : undefined;
   // 开发包数据根（spec 24）：host 不继承 main env，按包内标记自设；TMPDIR 建得出来即真实 home 可写。

@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 
-// 平台 /tmp 对应用 uid 不可写（spec 03）；与 /storage/Users 同文件系统，临时文件 move 到工作区不跨设备。
+// 平台 /tmp 可写（expert 组 2770），但它是跨进程共享的真实 userdata、不随应用清理；
+// 改用 ~/.zcode/tmp：与 /storage/Users 同文件系统，临时文件 move 到工作区不跨设备（spec 02/03）。
 export function ohosTmpDirPath(realHome: string): string {
   return join(realHome, ".zcode", "tmp");
 }
