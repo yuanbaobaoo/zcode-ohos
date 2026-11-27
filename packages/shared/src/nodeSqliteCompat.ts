@@ -93,7 +93,7 @@ function backendSelfTest(
       throw new Error(`self-test wide-bind mismatch: ${JSON.stringify(count)}`);
     }
     // readBigInts 必须是语句级（node:sqlite 语义）：迁移备份对一条语句开启后不得污染
-    // 同连接其它语句；旧绑定连接级实现在 sessions-index 编码时抛 BigInt 序列化错误（impl-10）。
+    // 同连接其它语句；旧绑定连接级实现在 sessions-index 编码时抛 BigInt 序列化错误（summary-01）。
     const bigintProbe = db.prepare("SELECT 1 AS one");
     bigintProbe.setReadBigInts?.(true);
     bigintProbe.all();

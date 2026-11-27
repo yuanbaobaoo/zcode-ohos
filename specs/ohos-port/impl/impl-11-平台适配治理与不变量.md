@@ -2,7 +2,7 @@
 
 > 状态：治理规则（长期有效）· 改适配层前先对照本文；本文是**禁止恢复清单与不变量**的唯一出处（推迟项见 `defer/`）
 
-平台适配最容易腐化的不是代码，而是**边界**：同一能力出现两条通道、平台身份靠猜、桥路径各自拼、被删掉的方案又被"顺手"加回来。本文固定这些边界。
+平台适配最容易腐化的不是代码，而是**边界**：同一能力出现两条通道、平台身份靠猜、桥路径各自拼、不采用的方案又被"顺手"加回来。本文固定这些边界。
 
 ## 1 背景：三个问题
 
@@ -29,7 +29,7 @@
   agent Bash（hdc-direct）/ devecocli（device 子命令经兼容 CLT）──TCP target──▶ hdcd
 ```
 
-- **控制**：CUA runtime（`packages/zcode-cua/ohos-computer-use.js`）编排，`:cua` 进程里的 ArkTS 执行；审批沿用 CUA 既有流程（[impl-06](impl-06-本机电脑控制.md)）。
+- **控制**：CUA runtime（`packages/zcode-cua/ohos-computer-use.js`）编排，`:cua` 进程里的 ArkTS 执行；审批沿用上游 CUA 流程（[impl-06](impl-06-本机电脑控制.md)）。
 - **调试**：agent 经 Bash 的 `hdc-direct`/`bm`/`aa` 只做 list/shell/file/install/设备信息，不提供 UI 控制；提示词由内置 skill `ohos-dev` 承担（[impl-07](impl-07-设备通道与调试.md)）。
 
 ## 4 不变量
@@ -37,7 +37,7 @@
 | #   | 不变量                                                                                                                                                                                                                                   | 钉住方式                                                                             |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | 1   | 控制动作只在 ArkTS 桥实现；设备调试只经 hdc CLI，不提供 UI 控制                                                                                                                                                                          | skill 文档 + code review                                                             |
-| 2   | 平台身份以 env 信号为准，缺省行为与旧版逐字一致                                                                                                                                                                                          | `ohosRuntimeIdentity.test.ts`                                                        |
+| 2   | 平台身份以 env 信号为准，缺省行为沿用平台名判定                                                                                                                                                                                          | `ohosRuntimeIdentity.test.ts`                                                        |
 | 3   | 桥路径唯一来源 `ohos/paths.ts`；ArkTS 与 Node 常量一致                                                                                                                                                                                   | `ohosBridgePathsContract.test.ts`                                                    |
 | 4   | `status.json` 只由 ArkTS 写；main 只读并推送                                                                                                                                                                                             | `desktopOhosComputerControlPermission.test.ts`                                       |
 | 5   | 权限门禁 = `controlDevice && screenCapture` 两个权限；缺一不放行                                                                                                                                                                         | `computerUseAvailability.test.ts` + 设置页 gate 测试                                 |
@@ -66,7 +66,7 @@
 
 ## 6 不存在与禁止恢复的组件
 
-被删掉的东西不要再"顺手"加回来；要恢复先改本文并说明新证据。
+以下组件/方案在当前实现中不存在，不要"顺手"加回来；要恢复先改本文并说明新证据。
 
 | 项                                                            | 原因                                                                                                       |
 | ------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -74,8 +74,8 @@
 | native `desktopCapturer` / hdcd 取屏回退 / main shots 子通道  | 被 `@ohos.screenshot` 取代；厂商端口不可用                                                                 |
 | `CUSTOM_SCREEN_RECORDING` 声明与校验                          | 录屏走截屏帧流；该权限不需要                                                                               |
 | `requestPermissionOnSetting` 请求 manual_settings             | 恒 `12100014`，API 用错                                                                                    |
-| main 侧 shots 子通道（`pollJsonRequests` 与 main 版截图落盘） | 随旧 shots 通道删除；截图改由 ArkTS 写 `computer-control/shots/`，runtime 读回 base64                      |
-| `ohos_hdc` 工具与迷你 CLT shim                                | 设备调试走随包 `hdc-direct` CLI + 内置 skill（[impl-07](impl-07-设备通道与调试.md)）；工具面与 shim 不恢复 |
+| main 侧 shots 子通道（`pollJsonRequests` 与 main 版截图落盘） | main 不提供 shots 通道；截图由 ArkTS 写 `computer-control/shots/`，runtime 读回 base64                     |
+| `ohos_hdc` 工具与迷你 CLT shim                                | 设备调试走随包 `hdc-direct` CLI + 内置 skill（[impl-07](impl-07-设备通道与调试.md)）；工具面与 shim 不提供 |
 | `SYSTEM_FLOAT_WINDOW` 之外的第二套指针方案                    | 指针只有 `TYPE_FLOAT` 窗口一种实现（[impl-06](impl-06-本机电脑控制.md) §6）                                |
 | HNP（`electron.hnp`）                                         | 装机报 9568407；`module.json5` 里 `hnpPackages` 保持注释状态，恢复需先解决打包                             |
 | node-pty 与 Main 托管 zsh                                     | 用户明确否决；forkpty 不可用（[impl-03](impl-03-运行时与终端.md) §9/§10）                                  |
@@ -84,9 +84,9 @@
 
 虚拟屏与虚拟桌面不在此列：它们是**推迟**而非永久否决，恢复条件见 [defer-01](../defer/defer-01-虚拟屏与虚拟桌面.md)。
 
-## 7 已否决方案与依据
+## 7 不采用的方案与依据
 
-方案被否决时最有价值的产出是**证据**，不是结论。这里只留仍有效的否决结论；虚拟屏/虚拟桌面已转为「推迟实现」（[defer-01](../defer/defer-01-虚拟屏与虚拟桌面.md)），预装工具见 [defer-02](../defer/defer-02-预装工具与文档环境.md)。
+不采用某方案时，最有价值的产出是**证据**。这里只保留当前有效的结论；虚拟屏/虚拟桌面属于「推迟实现」（[defer-01](../defer/defer-01-虚拟屏与虚拟桌面.md)），预装工具见 [defer-02](../defer/defer-02-预装工具与文档环境.md)。
 
 | 方案                                             | 结论   | 依据                                                                                                       |
 | ------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------- |

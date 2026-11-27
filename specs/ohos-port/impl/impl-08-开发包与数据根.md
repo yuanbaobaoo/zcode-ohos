@@ -12,9 +12,9 @@
 
 ### 背景
 
-历史上 dev 装机与正式包共用 `bundleName`：开发装机靠「versionCode 1e9 > 正式版」覆盖安装，设备上同一时刻只有一套包，换方向安装还要先卸载。开发时无法同时对照正式版，安装也容易误覆盖。
+dev 装机与正式包必须能在同一台设备上共存。共用 `bundleName` 时，开发装机只能靠「versionCode 1e9 > 正式版」覆盖安装：同一时刻设备上只有一套包，换方向安装要先卸载，开发时无法同时对照正式版。
 
-现在开发包使用独立身份（`dev` product），与正式包并存，互不覆盖。
+开发包因此使用独立身份（`dev` product），与正式包并存，互不覆盖。
 
 ### 身份表（唯一事实源）
 
@@ -47,7 +47,7 @@
 
 - `app.products` 增 `dev`：`bundleName` = 派生的开发包名、`label` = `$string:app_name_dev`、`signingConfig` = `dev`（由 devecocli 回填）、SDK/`buildOption` 与 `default` 一致。
 - `modules[zcode].targets` 增 `dev`，`applyToProducts: ['dev']`；`default` target 只保留 `default`。一个 product 只能命中一个 target。
-- 本机文件被 gitignore，早于本改造的 checkout 没有 `dev` 条目：`ohos:run` 在构建前把模板里的 `dev` product/target 合并进本机文件；同时纠正历史写法（`default` target 的 `applyToProducts` 里若含 `dev` 则移除）。合并只做「增量 + 该纠正」，不覆盖 devecocli 回填的 `signingConfig`。
+- 本机 `build-profile.json5` 被 gitignore，可能缺 `dev` 条目：`ohos:run` 在构建前把模板里的 `dev` product/target 合并进本机文件；`default` target 的 `applyToProducts` 若含 `dev` 则移除。合并只做增量与纠正，不覆盖 devecocli 回填的 `signingConfig`。
 
 #### 模块级 `entry/build-profile.json5`（入库）
 
@@ -60,12 +60,12 @@
 
 #### 签名
 
-| 项                       | 做法                                                                                                                                                                                                                                                               |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 只维护 dev 一套签名      | 材料在 `~/.ohos/config/dev_<工程目录名>_<hash>=.{cer,p12,p7b}`，由 devecocli 生成。正式 HAP 一律按未签名产出，签名由使用者自己处理，本仓库既不维护也不校验                                                                                                         |
-| 生成签名前的包名临时改写 | `devecocli signature generate --product dev` 读的是 `AppScope/app.json5` 的 bundleName，不认 product 级覆盖。所以生成前把 `app.json5` 的 bundleName **临时**改成开发包名，结束后无条件还原；万一中断留下残局，下一次 `ensureOhosAppJson5` 会从模板重生成，自动修好 |
-| 什么时候才调 devecocli   | 前置条件：devecocli 已登录、实名、有团队、至少一台设备（AGC 云设备或 hdc 连接）。`ohos:run` 只检查 `dev_*.p7b`，只有材料缺失、包名不符、profile 过期、已连接设备的 UDID 未覆盖时才去调，避免每次构建都跑网络。其它 product 的签名材料不参与判断                    |
-| 强制重签                 | `--resign`（权限或 ACL 改过、profile 异常时用）                                                                                                                                                                                                                    |
+| 项                       | 做法                                                                                                                                                                                                                                                                 |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 只维护 dev 一套签名      | 材料在 `~/.ohos/config/dev_<工程目录名>_<hash>=.{cer,p12,p7b}`，由 devecocli 生成。正式 HAP 一律按未签名产出，签名由使用者自己处理，本仓库既不维护也不校验                                                                                                           |
+| 生成签名前的包名临时改写 | `devecocli signature generate --product dev` 读的是 `AppScope/app.json5` 的 bundleName，不认 product 级覆盖。所以生成前把 `app.json5` 的 bundleName **临时**替换为开发包名，结束后无条件还原；万一中断留下残局，下一次 `ensureOhosAppJson5` 会从模板重生成，自动修好 |
+| 什么时候才调 devecocli   | 前置条件：devecocli 已登录、实名、有团队、至少一台设备（AGC 云设备或 hdc 连接）。`ohos:run` 只检查 `dev_*.p7b`，只有材料缺失、包名不符、profile 过期、已连接设备的 UDID 未覆盖时才去调，避免每次构建都跑网络。其它 product 的签名材料不参与判断                      |
+| 强制重签                 | `--resign`（权限或 ACL 改过、profile 异常时用）                                                                                                                                                                                                                      |
 
 #### 构建流程（ohos:run）
 
@@ -80,36 +80,35 @@ aa force-stop / aa start -b io.github.yuanbaobaoo.zcode.dev
 ```
 
 - dev 装机必须签名：未签名 HAP 装不上，脚本在 install 前就报可行动错误（登录/连接设备/`--resign`）。
-- 正式包路径（`bundle-ohos.mjs`）**不做任何改动**：仍走 `product=default`、产出未签名 HAP（有本机 signingConfig 时 hvigor 照常签名，属用户本机行为）；本仓库只为 dev 包补齐 `dev` product/target。
+- 正式包路径（`bundle-ohos.mjs`）**保持原样**：仍走 `product=default`、产出未签名 HAP（有本机 signingConfig 时 hvigor 照常签名，属用户本机行为）；本仓库只为 dev 包补齐 `dev` product/target。
 - 窗口标题：桌面窗口标题跟随渲染页 `<title>`（Electron 默认行为），页面加载后会覆盖启动时的
   ability label，导致开发包的 dock/任务预览从 `ZCode-dev` 变回 `ZCode`。`ohos:run` 给
   `build-ohos.mjs` 传 `--dev-identity`，只把 HAP 内组装副本的 `out/renderer/index.html`
-  标题改成 `ZCode-dev`（幂等，不碰本地 `out/`）；正式打包不传该开关，标题保持 `ZCode`。
+  标题设为 `ZCode-dev`（幂等，不碰本地 `out/`）；正式打包不传该开关，标题保持 `ZCode`。
 - `--hqf` 增量：产物目录切到 `entry/build/dev`（target 段随 target 名变为 `dev`）；`bm quickfix` 无 `-b`，依赖 hqf 自身身份，所以安装判定必须先按开发包名确认已安装，否则回落全量。
-- 基线文件按包名分文件（`build/zcode-dev-baseline-<bundle>.json`），开发/正式互不影响零变更早退。
+- 基线文件按包名分文件（`build/zcode-dev-baseline-<bundle>.json`），开发/正式互不影响无差异时早退。
 
-### 迁移（模块名 electron → zcode）
+### 模块名与升级安装
 
-2026-11-26 起 HAP 模块名改为 `zcode`（与产品、bundleName 一致）：
+HAP 模块名固定为 `zcode`（与产品、bundleName 一致）。设备上若已有不同模块名的同包名安装，`hdc install -r` 会报 9568267 `install entry already exist`：
 
-- 旧安装（模块 `electron`）不能直接 `hdc install -r` 覆盖，会报 9568267 `install entry already exist`；
-- 开发包：`pnpm ohos:run` 检测到旧模块名会先卸载再重装，数据根 `~/.zcode-dev` 保留；
+- 开发包：`pnpm ohos:run` 检测到模块名不一致时先卸载再重装，数据根 `~/.zcode-dev` 保留；
 - 正式包：先 `hdc uninstall io.github.yuanbaobaoo.zcode` 再装新 HAP，数据根 `~/.zcode` 保留。
 
 ### 验收
 
-| Case        | 条件                                     | 期望                                                                                                                     |
-| ----------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| OHOS-DEV-01 | `pnpm ohos:run`                          | 装出 `io.github.yuanbaobaoo.zcode.dev`；设置页与桌面名称均为 `ZCode-dev`                                                 |
-| OHOS-DEV-02 | 设备上已有正式包，再跑 `ohos:run`        | 两个包同时在设备上，可分别打开；正式包不被覆盖或卸载                                                                     |
-| OHOS-DEV-03 | 首启后查看包信息                         | `bm dump -n <dev bundle>` 的 `label` 为 `$string:app_name_dev`，`EntryAbility.label` 为 `$string:EntryAbility_label_dev` |
-| OHOS-DEV-04 | 开发包「新建窗口」快捷方式               | 拉起开发包自身，不跳到正式包                                                                                             |
-| OHOS-DEV-05 | `pnpm ohos:bundle`                       | 产物包名 `io.github.yuanbaobaoo.zcode`、label `ZCode`；`AppScope/app.json5` bundleName 为正式名                          |
-| OHOS-DEV-06 | 旧 checkout（本机 build-profile 无 dev） | `ohos:run` 自动补齐后构建成功；不覆盖已有 signingConfig                                                                  |
-| OHOS-DEV-07 | 生成 dev 签名被中断                      | 下次 dev/bundle 构建从模板重生成 app.json5，不残留开发包名                                                               |
-| OHOS-DEV-08 | 未登录 devecocli / 无设备                | 给出可行动报错（登录/连接设备/`--resign`），不产出错身份包                                                               |
-| OHOS-DEV-09 | 两包读写用户数据                         | dev 包使用 `~/.zcode-dev`，正式包保持 `~/.zcode`（[开发包数据根](#开发包数据根)）                                        |
-| OHOS-DEV-10 | dev 包启动完成后悬停 dock / 看任务预览   | 标题保持 `ZCode-dev`，不回落成 `ZCode`                                                                                   |
+| Case        | 条件                                   | 期望                                                                                                                     |
+| ----------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| OHOS-DEV-01 | `pnpm ohos:run`                        | 装出 `io.github.yuanbaobaoo.zcode.dev`；设置页与桌面名称均为 `ZCode-dev`                                                 |
+| OHOS-DEV-02 | 设备上已有正式包，再跑 `ohos:run`      | 两个包同时在设备上，可分别打开；正式包不被覆盖或卸载                                                                     |
+| OHOS-DEV-03 | 首启后查看包信息                       | `bm dump -n <dev bundle>` 的 `label` 为 `$string:app_name_dev`，`EntryAbility.label` 为 `$string:EntryAbility_label_dev` |
+| OHOS-DEV-04 | 开发包「新建窗口」快捷方式             | 拉起开发包自身，不跳到正式包                                                                                             |
+| OHOS-DEV-05 | `pnpm ohos:bundle`                     | 产物包名 `io.github.yuanbaobaoo.zcode`、label `ZCode`；`AppScope/app.json5` bundleName 为正式名                          |
+| OHOS-DEV-06 | 本机 build-profile 缺 dev 条目         | `ohos:run` 自动补齐后构建成功；不覆盖已有 signingConfig                                                                  |
+| OHOS-DEV-07 | 生成 dev 签名被中断                    | 下次 dev/bundle 构建从模板重生成 app.json5，不残留开发包名                                                               |
+| OHOS-DEV-08 | 未登录 devecocli / 无设备              | 给出可行动报错（登录/连接设备/`--resign`），不产出错身份包                                                               |
+| OHOS-DEV-09 | 两包读写用户数据                       | dev 包使用 `~/.zcode-dev`，正式包保持 `~/.zcode`（[开发包数据根](#开发包数据根)）                                        |
+| OHOS-DEV-10 | dev 包启动完成后悬停 dock / 看任务预览 | 标题保持 `ZCode-dev`，不回落成 `ZCode`                                                                                   |
 
 ### 非目标
 
@@ -155,9 +154,9 @@ aa force-stop / aa start -b io.github.yuanbaobaoo.zcode.dev
 - `ZCODE_DATA_ROOT_DIR`、`ZCODE_SESSION_DB_PATH` 在 `SHELL_EXPORT_SKIP_KEYS` 中（`packages/services/src/ohos/ohosUserShellEnv.ts`）：用户 shell 快照合并不能覆盖引导设定的数据根。
 - `credentials.json`、`credential-source`、私有密钥文件与文件锁都在 `<root>/v2/`，随数据根整体隔离；两个包各自持有凭据文件与资产库条目，互不作废。
 
-### 5 改动清单
+### 5 实现清单
 
-| 层   | 文件                                                                                                                                            | 改动                                                   |
+| 层   | 文件                                                                                                                                            | 内容                                                   |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
 | 上游 | `packages/services/src/paths.ts`                                                                                                                | `ZCODE_DATA_ROOT_DIR` seam                             |
 | 上游 | `packages/desktop/src/main/desktopDataBaseDirBootstrap.ts`                                                                                      | 设置引导跟随数据根                                     |
@@ -171,23 +170,23 @@ aa force-stop / aa start -b io.github.yuanbaobaoo.zcode.dev
 
 ### 6 验收
 
-真机（2026-11-25，HUAWEI MateBook Pro / HarmonyOS 7 / API 26）：
+真机（HUAWEI MateBook Pro / HarmonyOS 7 / API 26）：
 
 | 项                             | 结果                                                                                                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | dev 选择独立数据根             | ✅ 日志 `[ohos-bootstrap] dev identity: dataRoot=/storage/Users/currentUser/.zcode-dev`                                                                      |
 | dev 实际写入 dev 根            | ✅ `[crash-capture] stagingDir=/storage/Users/currentUser/.zcode-dev/v2/crash/live`                                                                          |
 | host 也落在 dev 根             | ✅ `[ohos-host-env] dev data root=/storage/Users/currentUser/.zcode-dev`；`tasks-index ... path=/storage/Users/currentUser/.zcode-dev/v2/tasks-index.sqlite` |
-| 登录不再被凭据层拦住           | ✅ 点「浏览器授权登录」后 `oauth.startOAuthWithPolling OK (138.8ms)`（修复前同机同操作 FAIL 18.2ms，`CREDENTIAL_SECURE_STORAGE_UNAVAILABLE`）                |
+| 登录不被凭据层拦住             | ✅ 点「浏览器授权登录」后 `oauth.startOAuthWithPolling OK (138.8ms)`                                                                                         |
 | 正式包根不变                   | ✅ 同字段仍为 `/storage/Users/currentUser/.zcode/v2/crash/live`，且无 dev 身份日志                                                                           |
 | 构建产物带标记                 | ✅ `build-ohos` 日志 `开发身份标记已写入 .../resfile/resources/app/config/dev-identity.json`                                                                 |
-| 交替启动后登录态保持           | ⏳ 待两侧各登录一次后执行（当前两包均为登出态，旧共用数据根已把正式包登录态重置）                                                                            |
+| 交替启动后登录态保持           | ⏳ 待两侧各登录一次后执行（当前两包均为登出态）                                                                                                              |
 | 删除 `~/.zcode-dev` 恢复初始态 | 未测（home 目录在 shell 命名空间不可见，需在应用内验证）                                                                                                     |
 
-### 7 迁移与不做
+### 7 数据隔离与不做
 
-- 默认**不迁移**：dev 首次启动是空数据，正式包完全不受影响。旧 dev 数据留在 `~/.zcode`，不影响正式包读取。
-- 旧 dev 数据（`~/.zcode` 内的 dev 会话）需要时手工复制到 `~/.zcode-dev`。
+- 两个身份的数据根互相独立，**不做自动迁移**：dev 首次启动是空数据，正式包读 `~/.zcode`，互不影响。
+- 需要把 `~/.zcode` 里的会话带到 dev 时，手工复制到 `~/.zcode-dev`。
 
 | 不做                                       | 原因                                                                                       |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------ |

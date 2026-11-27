@@ -3,7 +3,7 @@
 > 状态：已实现 · 本文是运行时适配点的**唯一**目录；每个适配点都包含实现在哪、为什么这么做
 
 每条适配都按同样的顺序写：**平台约束 → 我们的做法 → 注意什么**。平台为什么长这样，见
-[impl-04](impl-04-权限文件与凭据.md)；哪些功能在鸿蒙上直接不可用，见 [impl-10](impl-10-上游能力与鸿蒙新增.md)。
+[impl-04](impl-04-权限文件与凭据.md)；哪些功能在鸿蒙上直接不可用，见 [summary-01](../summary/summary-01-上游能力与鸿蒙新增.md)。
 
 ## 进程模型
 
@@ -44,7 +44,7 @@ HAP（io.github.yuanbaobaoo.zcode）
 
 ### 3. 沙箱默认禁 RWX，V8 CodeRange 直接 OOM
 
-- 做法：各进程入口早期调 `loadNodeSqlite()` 触发 JIT 解锁。首选绑定 `zcode_sqlite.node` 在模块
+- 做法：各进程入口在加载业务代码前调 `loadNodeSqlite()` 触发 JIT 解锁。首选绑定 `zcode_sqlite.node` 在模块
   初始化里自带 `prctl(0x6a6974, …)`（选项号 ASCII 就是 "jit"）；兼容层在没有 prctl 的绑定上再加载
   adapter 取解锁副作用。agent 经 host env 继承。
 - 另：Chromium 侧靠 `ALLOW_WRITABLE_CODE_MEMORY` 权限阻止 jitless 注入。
@@ -118,15 +118,15 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
 - 代码：`desktopOhosTerminalBroker.ts`（起 broker / 写 wrapper / 附着 MessagePort）+
   `ohosTerminalPty.ts`（Host 侧协议与客户端）。模拟器上 `shouldAttachOhosTerminalBroker()`
   为 false（`isOhosEmulatorRuntime`），即模拟器没有终端 broker。
-- 说明：Main 在引导早期写好 broker 脚本（数据根 `terminal/ohos-terminal-broker.mjs`）和 Agent Bash 的 wrapper（应用沙箱 `zcode-terminal/zsh`，因为 Host/Agent 与 Main 的 uid 不同，用户 home 下的脚本可能不可执行），重启即重写，幂等。
+- 说明：Main 在引导阶段写好 broker 脚本（数据根 `terminal/ohos-terminal-broker.mjs`）和 Agent Bash 的 wrapper（应用沙箱 `zcode-terminal/zsh`，因为 Host/Agent 与 Main 的 uid 不同，用户 home 下的脚本可能不可执行），重启即重写，幂等。
 
 ### 10. 没有 PTY（`/dev/ptmx` 被 SELinux 拒）
 
 - 说明：缺的是 PTY 设备，不是 shell。shell 仍是系统 `/usr/bin/zsh -il`，日常命令、登录环境、
-  cwd、别名和历史都正常。fork+exec 本身也没问题。
+  cwd、别名和 shell 历史都正常。fork+exec 本身也没问题。
 - 被 PTY 带走的是四件事：
-  1. 行规程：内核 echo、DEL、`\r`→`\n`，现在由应用层 `echoTransform` / `#normalizeOutput` 补；
-  2. 信号与作业控制：Ctrl-C/Ctrl-Z 不再由终端驱动转 SIGINT/SIGTSTP，`fg`/`bg` 没意义；
+  1. 行规程：内核 echo、DEL、`\r`→`\n`，由应用层 `echoTransform` / `#normalizeOutput` 补；
+  2. 信号与作业控制：Ctrl-C/Ctrl-Z 不会转成 SIGINT/SIGTSTP，`fg`/`bg` 没意义；
   3. `termios` 与窗口尺寸：`isatty()` 为 false、`cols/rows=0`、`resize()` 是空实现；
   4. 依赖前三者的全屏 TUI：vim / top / less 退化成 dumb，或直接报 not a terminal。
 - 说明：OHOS 不走 node-pty，也不分发它的 OHOS prebuild。
@@ -140,7 +140,7 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
   `OhosRelayPty` 闩住早于订阅的退出事件；`packages/rpc` 的 `channelServer.onEventListen` 加异常
   边界（单个事件 getter 同步抛只杀该订阅）。
 - 恢复入口：Host 意外退出时 `PlatformChannels.LocalHostExited` 通知窗口，renderer 弹「重新加载
-  窗口」；reload 后 dom-ready 走全新 spawn，旧宿主已从 windowHostProcessMap 摘除。
+  窗口」；reload 后 dom-ready 走全新 spawn，上一宿主已从 windowHostProcessMap 摘除。
 
 ### 12. 裸 `ssh`/`scp` 不可用，改走 wrapper
 
@@ -149,7 +149,7 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
   spawn 出来的子进程继承不到。
 - 原因二：host rootfs 视图里没有 `/usr/bin/ssh`。
 - 做法：引导时在 `<realHome>/.zcode/bridge/bin/` 生成 `ssh`、`scp` wrapper（幂等；存在
-  `~/.ssh/config` 才生成；和用户自己的 bin 隔离；旧位置 `.zcode/bin` 里带生成标记的会被清理，
+  `~/.ssh/config` 才生成；和用户自己的 bin 隔离；`.zcode/bin`（非桥目录）里带生成标记的 wrapper 会被清理，
   用户自己放的文件不动）。候选链 = `/usr/bin` → `/bin` → 运行时 PATH（登录快照，排除 wrapper
   自身目录），统一追加 `-F <realHome>/.ssh/config`；wrapper 目录前置进 PATH，遮蔽系统 ssh。
 - 边界：zcode 自身的远程连接走 ssh2 + `ssh -G -F`（`sshConfigAlias.ts`），不受这个坑影响。
@@ -184,11 +184,11 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
   会先自动编译（build.sh 自带 CLT clang 探测），失败即硬失败——静默 WARN 降级会产出装机必崩的包。
 - 约束三：候选的 `existsSync` 落空要计入最终报错（probed-missing），否则看不到首选后端被跳过。
 
-### 15. 表快照迁移读 BLOB 时 host SIGSEGV
+### 15. BLOB 列读取
 
-- 现象：迁移备份逐行哈希，`sort_key` 是 BLOB；自有绑定用
-  `napi_create_external_arraybuffer(…, NULL finalizer)` 输出 BLOB 会崩（而且内存永久泄漏）。
-- 做法：改成 `napi_create_arraybuffer` 加 memcpy，迁移与备份恢复正常。
+迁移备份逐行哈希，`sort_key` 是 BLOB。绑定层用 `napi_create_arraybuffer` 加 memcpy 返回 Buffer；
+不使用 `napi_create_external_arraybuffer`（运行时对无 finalizer 的外部 buffer 会 SIGSEGV，
+且内存永久泄漏）。
 
 ### 16. HAP 打包会过滤点开头的文件
 
@@ -206,7 +206,7 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
 ### 17. 几个零散的 Node 20 / API 差异
 
 - `fs/promises.glob`：Node 20 在 ESM 链接期就会因为命名导入不存在而崩。`sshConfigAlias.ts`
-  改为运行时检测 `iterateGlobMatches()`，缺失时回退字面量匹配。
+  运行时检测 `iterateGlobMatches()`，`fsPromises.glob` 缺失时回退字面量匹配。
 - 出站平台标识：服务端不认 `openharmony` 这个 key，平台分支统一收口到 `isOhosRuntime()`，
   对外用 `mapOutboundPlatformKey()` 按 linux 上报。
 - 进程名：`process.title` 赋值会 SIGSEGV，`app.isPackaged` 恒 false，前者收口到
@@ -234,7 +234,7 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
 - 通知：Electron Notification 落成 OHOS 系统通知，生命周期比应用长。适配层
   `NotificationAdapter` 用 `notificationManager.publish` 发布，`tapDismissed:false`（点击不消除），
   点击走 WantAgent 拉起应用；通知归 DistributedNotificationService 所有，进程退出不会自动撤销。
-  main 侧 `desktopNotifications.ts` 在超上限逐出旧通知时同步 `close()`，但真正生效的清理在 ArkTS。
+  main 侧 `desktopNotifications.ts` 在超上限逐出较早通知时同步 `close()`，但真正生效的清理在 ArkTS。
 - 退出：Electron 的 quit 生命周期在 OHOS 不执行——关窗后进程由系统直接终结，
   `before-quit`/`will-quit`/`exit` 都不跑。依赖它的清理挪到 ArkTS `EntryAbility.onDestroy`
   （系统保证调用）；现行例子是退出时 `notificationManager.cancelAll()`。
@@ -244,8 +244,8 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
 - 事实：`packages/desktop/src/preinstalled-tools/catalog.json` 只登记了 darwin/arm64（五个工具），
   `loadPreinstalledToolsCatalog` 按 `process.platform/arch` 解析后是空的，安装与回收流程走不到，
   main 的预装工具进程也不会去碰 `child_process`。
-- UI：帮助菜单的「预装工具」入口按 `platform.isOhos` 置灰（见 [impl-10](impl-10-上游能力与鸿蒙新增.md) 的 B 档）。
-  2026-11-24 决策当前不适配、不排期，保持置灰。
+- UI：帮助菜单的「预装工具」入口按 `platform.isOhos` 置灰（见 [summary-01](../summary/summary-01-上游能力与鸿蒙新增.md) 的 B 档）。
+  当前决策不适配、不排期，保持置灰。
 - 后续风险：上游补齐 linux 目标后，如果清单里出现 `linux/arm64`，必须先给 main 域的调用点加
   `isOhosRuntime()` 短路，再按 [impl-11](impl-11-平台适配治理与不变量.md) 的检查清单登记。
 - 决策记录：见 [defer-02 预装工具与文档环境](../defer/defer-02-预装工具与文档环境.md)。当前不要新增 OHOS
@@ -284,17 +284,17 @@ ohos.permission.MICROPHONE`）触发，应用侧只需在 `module.json5` 声明�
   surface，且能触发懒加载；代价是固定头/动画元素会在每段重复。整页按
   `width*height*dpr²` 设设备像素上限，超限明确报错，不截半页。端口升级后需复验 CDP 截图。
 - 约束三（插件缓存）：`node-repl-host` 是官方 seed 单元，缓存目录按 `version` 区分且只在
-  目标目录不可用时回退旧版本；改其代码必须同步 bump `package.json`、`.zcode-plugin/plugin.json`
-  与 `official-plugin-definitions.ts` 中的版本，否则旧缓存被判定可用，修复不会下发（真机实证）。
+  目标目录不可用时回退上一版本；改其代码必须同步 bump `package.json`、`.zcode-plugin/plugin.json`
+  与 `official-plugin-definitions.ts` 中的版本，否则缓存目录不变，新代码不会生效（真机实证）。
 - 约束四（托盘归属）：状态栏图标只能有一个 owner。ArkTS 的 `addToStatusBar`（web_engine
   的 StatusBarManager）与 Electron `Tray` 同时注册时，后注册的条目会覆盖端口 tray item：图标还在，但 `Tray` 的
-  `click`/context menu 永远收不到（真机实证）。OHOS 不再注册 ArkTS 状态栏条目（扩展声明
+  `click`/context menu 永远收不到（真机实证）。OHOS 只由 main 创建 Tray，不注册 ArkTS 状态栏条目（扩展声明
   `StatusBarEntryAbility` 仍在 HAP，但没有调用点），统一由 main 的 `createDesktopTray` 管理；关闭驻留的 `canHideToTray` 必须放行 `ohos` 且 `desktopTrayReady`。
 - 约束五（退出菜单）：鸿蒙状态栏会在 app 菜单末尾自动追加一个“退出”（平台项，真机验证会
-  走同一 `app-quit`/`disposeHostProcess` 流程）。托盘模板在 ohos 下不再提供自己的 quit，
+  走同一 `app-quit`/`disposeHostProcess` 流程）。托盘模板在 ohos 下不提供自己的 quit，
   否则菜单出现两个“退出”；win/linux 仍由托盘模板提供。
-- 验证：2026-11-24 用 GLM-5.3-Flash 完成打开页面、读正文、输入、点击、截图（1280×720）；
-  详见 [impl-10](impl-10-上游能力与鸿蒙新增.md) 的真机验证记录。
+- 验证：用 GLM-5.3-Flash 完成打开页面、读正文、输入、点击、截图（1280×720）；
+  详见 [summary-01](../summary/summary-01-上游能力与鸿蒙新增.md) 的 C2 清单。
 
 ## 已知限制
 

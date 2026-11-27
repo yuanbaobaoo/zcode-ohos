@@ -39,7 +39,7 @@
 | `requestPermissionOnSetting(ctx, [perm])` | **仅** user_grant 且被用户撤销 | 弹窗；传 manual_settings 必报 `12100014`（SDK 契约，since 21） |
 | `openPermissionOnSetting(ctx, perm)`      | **仅** manual_settings         | 直接打开该权限的系统设置页（since 22）                         |
 
-- `12100014` 不是运行时缺陷：`CONTROL_DEVICE` / `ACCESS_USER_FULL_DISK` 是 manual_settings，弹窗类 API 不接受这种类型。旧代码用 `requestPermissionOnSetting` 请求它们，因此必然失败。
+- `12100014` 不是运行时缺陷：`CONTROL_DEVICE` / `ACCESS_USER_FULL_DISK` 是 manual_settings，弹窗类 API 不接受这种类型。`requestPermissionOnSetting` 不接受这种类型，请求它们必然失败。
 - manual_settings 权限只能由用户在设置页手动开启；API 不可用时回退 `startAbility({ bundleName: 'com.huawei.hmos.settings', …, uri: 'application_info_entry', parameters: { pushParams: 'io.github.yuanbaobaoo.zcode' } })` 到应用信息页。
 - 设置页开关要求应用**先停止**（运行中切换会提示"请关闭应用后修改"且可能不生效）；`atm perm -g/-c` 只对 user_grant 生效，manual_settings 无法脚本授权。
 - manual_settings 的「屏幕共享」开关还会触发**生物识别确认**；本产品不依赖它（见 §3）。
@@ -83,7 +83,7 @@ libelectron 的 V8 为间接 Local ABI，而 `v8::Object::Get` 的 Smi 快路径
 | `Desktop` 读写 EPERM                 | 已授全盘权限也不行，Desktop 走独立受限权限                                                                                                                                                                                                                             | 另声明 `READ_WRITE_DESKTOP_DIRECTORY`（见本文「文件与目录权限」）                                                             |
 | 用户自装 CLT 的 node 无执行位        | `~/local/commandline-tools-*/node/bin/node` 0644，hvigorw/devecocli 构建报权限错                                                                                                                                                                                       | agent 首次构建前 `chmod +x`；配方已入 `ohos-dev` bundled skill                                                                |
 
-#### nativespawn 视图修复（未解，需厂商）
+#### nativespawn 视图（未解，需厂商）
 
 ```
 /proc/<main>/root/usr/bin/env        → /system/bin/toybox      (存在)
@@ -102,7 +102,7 @@ libelectron 的 V8 为间接 Local ABI，而 `v8::Object::Get` 的 Smi 快路径
 
 ### 6 平台身份与「两个容易踩的坑」
 
-`isOhosRuntime()` 以 `ZCODE_OHOS_RUNTIME=1` 为权威信号（host 引导 `??=` 注入，agent / MCP / Bash 经 env 继承）。原因：MCP 子进程可能跑在用户环境的 Linux node 里，`process.platform` 报 `linux`；只按平台名判定会让整个 CUA 退化成占位实现。信号只做加法，缺省判定与旧版一致。
+`isOhosRuntime()` 以 `ZCODE_OHOS_RUNTIME=1` 为权威信号（host 引导 `??=` 注入，agent / MCP / Bash 经 env 继承）。原因：MCP 子进程可能跑在用户环境的 Linux node 里，`process.platform` 报 `linux`；只按平台名判定会让整个 CUA 退化成占位实现。信号只做加法，缺省判定沿用平台名。
 
 #### `~/` 的含义会随授权变
 
@@ -150,7 +150,7 @@ libelectron 的 V8 为间接 Local ABI，而 `v8::Object::Get` 的 Smi 快路径
 ### 2 产品规则
 
 1. 启动与窗口创建路径不出现任何全盘权限相关界面，也不调用权限请求 API。
-2. **一次性 toast**：首次进入主页面（判定＝App 挂载；登录页 WelcomeScreen 期间 App 不挂载，天然排除）且未授权时，在右下角展示一次应用内 toast：说明用途 +「去开启」按钮。**不自动消失**——只有用户点关闭（×）才消失；「去开启」后 toast 保留（状态由轮询回流）。**不设登录态门槛**——API Key 模式跳过登录后无 user 对象也要展示。展示即持久化标记（renderer localStorage），之后启动/会话不再展示；「清除应用数据」后标记随 localStorage 重置。
+2. **一次性 toast**：首次进入主页面（判定＝App 挂载；登录页 WelcomeScreen 期间 App 不挂载，天然排除）且未授权时，在右下角展示一次应用内 toast：说明用途 +「去开启」按钮。**不自动消失**——只有用户点关闭（×）才消失；「去开启」后 toast 保留（状态由轮询回流）。**不设登录态门槛**——API Key 模式跳过登录后无 user 对象也要展示。展示即持久化标记（renderer localStorage），之后启动/会话只展示一次；「清除应用数据」后标记随 localStorage 重置。
 3. **引导页说明**：职业引导向导（OccupationOnboarding，设置 → 引导 可重开）末尾的「鸿蒙系统环境介绍」一步（仅 OHOS）说明全盘权限用途/不开启的影响 + 当前授权状态 +「跳转」按钮（触发同一授权链路，状态经轮询回流刷新）。导航规则：偏好页「跳过」进入鸿蒙页，跳过语义（偏好按未选择记录）保留到鸿蒙页「开始使用」；鸿蒙页作为末页**不显示跳过按钮**，只有「开始使用」。
 4. **Desktop 不做应用内提示**：没有独立卡片、按钮或权限桥。代码正常读写 Desktop，系统未授权时由系统弹窗处理（把 Desktop 下的目录作为工作区、终端 `cd` 到 Desktop 执行命令等）。用户也可以提前在系统设置里授予，应用不感知、不缓存该状态。
 5. **状态回流**：用户从系统设置返回应用（`onForeground`）时 ArkTS 重查并改写状态，renderer 经推送自动刷新（授权成功不额外弹提示）。PC 上窗口覆盖/切回不触发 ability 的 `onForeground`/`onBackground`，所以状态回流依赖 1s 轮询 `checkAccessTokenSync`（值变化才写桥文件）。
@@ -195,7 +195,7 @@ packages/ui：OhosFullDiskAccessPrompt（一次性 toast）+ OccupationOnboardin
 
 ### 5 验收
 
-- 全新安装首次进入主页面：右下角出现一次 toast；关闭后重启不再出现。
+- 全新安装首次进入主页面：右下角出现一次 toast；关闭后重启不会再次出现。
 - toast 点「去开启」→ 出现系统「访问全盘文件」面板；开启后返回应用，状态自动刷新。
 - 首次进入时已完成授权：不弹 toast。
 - 登录页不弹（App 不挂载）；API Key 模式跳过登录进入主页要弹；退出登录再登录不重复弹（标记仍在）。
@@ -221,13 +221,13 @@ HarmonyOS 的等价物是 **Asset Store Kit**：ArkTS 接口 `@ohos.security.ass
 | #   | 决策                                                                      | 理由                                                                                   |
 | --- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | D1  | 自有 NAPI 绑定 `ohos_asset_keyring.node`（`native/ohos-asset-keyring`）   | Node 侧不能直接调 ArkTS 接口；与 `zcode_sqlite.node` 同一构建/打包链，不引入文件轮询桥 |
-| D2  | 主密钥条目别名 = `ZCode Credential Encryption:<sha256(凭据文件绝对路径)>` | 与桌面钥匙串「按数据根隔离」一致；换数据根得到新条目，不串用旧密钥                     |
+| D2  | 主密钥条目别名 = `ZCode Credential Encryption:<sha256(凭据文件绝对路径)>` | 与桌面钥匙串「按数据根隔离」一致；换数据根得到新条目，不串用其它数据根的密钥           |
 | D3  | 仅 Main 访问资产库；Host/CLI 仍走上游凭据桥                               | 系统主密钥不进 Host/CLI，保持上游边界                                                  |
 | D4  | 资产库不可用时回退同目录私钥文件（`credential-secret`，0600）             | 保证登录永远可保存；回退打 warn，不静默降级                                            |
 | D5  | OHOS 构建不把桌面钥匙串原生包 stage 进 agent bundle                       | agent 以进程内 Worker 运行，凭据只经 Host→Main 桥；HAP 里不放其它平台二进制            |
-| D6  | 回退与已绑定目录的自动重置交给上游全平台实现，OHOS 不再单独 bootstrap     | v4.0.0 起 Main 对全平台开启回退 + 重置；OHOS 只保留「选后端」这一层，减少分叉          |
+| D6  | 回退与已绑定目录的自动重置由上游实现，OHOS 只保留「选后端」一层           | Main 对全平台开启回退 + 重置；OHOS 不单独 bootstrap，减少分叉                          |
 
-> 跨包边界：D2 的别名只随凭据文件路径变化，资产库条目又**按应用（uid）隔离**，两个包共用同一数据根时会互相作废登录态（查不到密钥触发重置，或解不开对方密文）。开发包已改用独立数据根 `~/.zcode-dev`（[impl-08](impl-08-开发包与数据根.md)），各自持有凭据文件与资产库条目；同一身份内换凭据文件路径仍会触发重置。
+> 跨包边界：D2 的别名只随凭据文件路径变化，资产库条目又**按应用（uid）隔离**，两个包共用同一数据根时会互相作废登录态（查不到密钥触发重置，或解不开对方密文）。开发包使用独立数据根 `~/.zcode-dev`（[impl-08](impl-08-开发包与数据根.md)），各自持有凭据文件与资产库条目；同一身份内换凭据文件路径仍会触发重置。
 
 ### 实现位置
 

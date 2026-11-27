@@ -65,12 +65,12 @@ XComponent 创建 → adapter 拉起 electron runtime → main/index.js 顶部 i
 设置页在 OHOS 平台可见，改完要重启生效。链路是 shared zod schema + protocol + SettingsPage，和
 `desktopChromiumHardwareAccelerationEnabled` 同一套 plumbing。
 
-> 设置文件跟随数据根（[impl-08](impl-08-开发包与数据根.md)）：`resolveOhosRenderCompatSettingsFile()` 用 `getZCodeDataRootDir()` 拼路径，dev 包读 `~/.zcode-dev/v2/setting.json`，正式包读 `~/.zcode/v2/setting.json`。早期引导在数据根确定之后才读它（index.ts import 顺序）。
+> 设置文件跟随数据根（[impl-08](impl-08-开发包与数据根.md)）：`resolveOhosRenderCompatSettingsFile()` 用 `getZCodeDataRootDir()` 拼路径，dev 包读 `~/.zcode-dev/v2/setting.json`，正式包读 `~/.zcode/v2/setting.json`。引导顺序保证读它时数据根已确定（index.ts import 顺序）。
 
 ### 边界
 
 - 只在 `isOhosRuntime()` 下生效；mac / win / linux 桌面构建零行为变化（文件和设置都不存在，天然 no-op）。
-- 和 `app.disableHardwareAcceleration()` 独立并存：那是上游既有的全局禁硬加速能力。本机制在 v40
+- 和 `app.disableHardwareAcceleration()` 独立并存：那是上游的全局禁硬加速能力。本机制在 v40
   模拟器的 `auto` / `software` 模式下也会调它作为稳定回退，`hardware` 模式不调。
 - 平板模拟器整屏黑属于系统级图形栈崩溃，本机制只救应用窗口，系统 UI 恢复不在应用能力范围，按验收
   矩阵如实记录。
@@ -104,14 +104,14 @@ GPU 进程 PID 稳定、日志里没有 `Restarting GPU process`；没有 `libGL
 
 ### 验收场景
 
-| #   | 场景                     | 预期                                                          | 实测                                                                                                                                                                                                                                                                                                         |
-| --- | ------------------------ | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | 2in1 模拟器，默认 auto   | UI 完整渲染，GPU 进程稳定、不重启循环                         | 通过：子进程命令行含 use-gl=angle / use-angle=swiftshader，截图亮度 101.1（132 基线）；v40 见上节                                                                                                                                                                                                            |
-| 2   | 平板模拟器，同上装机验证 | 如实记录，系统 UI 状态不影响应用窗口判定                      | **不支持**：进程级闪退 SIGTRAP(TRAP_BRKPT)@libelectron.so+0x667be24，崩溃线程 Chrome_InProcGp，app 存活 2~5s 后循环退出。注入前的旧构建在同一地址同样崩，与本机制无关；成因是该镜像图形栈整体损坏（连系统桌面的合成输出都是坏的），且 GPU 走进程内线程（Chrome_InProcGpuThread），CHECK 一失败就带走整个 app |
-| 3   | 真机，默认 auto          | 硬件 GL 不受影响，UI 正常                                     | 通过：零注入痕迹，UI 完整渲染                                                                                                                                                                                                                                                                                |
-| 4   | 真机改 software 后重启   | SwiftShader 生效（证明开关通路），改回 auto 恢复              | —                                                                                                                                                                                                                                                                                                            |
-| 5   | profile 缺失或损坏       | 不注入，行为和现状一致（不崩、不降级真机）                    | —                                                                                                                                                                                                                                                                                                            |
-| 6   | 单测                     | parse 判废矩阵、emulator 判据、flat/haps 候选推导、三态决策表 | 4/4 通过；第 4 条的 UI 侧要登录态，自动化没覆盖，留人工验收                                                                                                                                                                                                                                                  |
+| #   | 场景                     | 预期                                                          | 实测                                                                                                                                                                                                                                                           |
+| --- | ------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | 2in1 模拟器，默认 auto   | UI 完整渲染，GPU 进程稳定、不重启循环                         | 通过：子进程命令行含 use-gl=angle / use-angle=swiftshader，截图亮度 101.1（132 基线）；v40 见上节                                                                                                                                                              |
+| 2   | 平板模拟器，同上装机验证 | 如实记录，系统 UI 状态不影响应用窗口判定                      | **不支持**：进程级闪退 SIGTRAP(TRAP_BRKPT)@libelectron.so+0x667be24，崩溃线程 Chrome_InProcGp，app 存活 2~5s 后循环退出。成因是该镜像图形栈整体损坏（连系统桌面的合成输出都是坏的），且 GPU 走进程内线程（Chrome_InProcGpuThread），CHECK 一失败就带走整个 app |
+| 3   | 真机，默认 auto          | 硬件 GL 不受影响，UI 正常                                     | 通过：零注入痕迹，UI 完整渲染                                                                                                                                                                                                                                  |
+| 4   | 真机改 software 后重启   | SwiftShader 生效（证明开关通路），改回 auto 恢复              | —                                                                                                                                                                                                                                                              |
+| 5   | profile 缺失或损坏       | 不注入，行为和现状一致（不崩、不降级真机）                    | —                                                                                                                                                                                                                                                              |
+| 6   | 单测                     | parse 判废矩阵、emulator 判据、flat/haps 候选推导、三态决策表 | 4/4 通过；第 4 条的 UI 侧要登录态，自动化没覆盖，留人工验收                                                                                                                                                                                                    |
 
 ## 系统栏主题跟随
 
@@ -169,15 +169,14 @@ ArkTS EntryAbility.onCreate（窗口创建前，早于主窗渲染）
 
 ### 验收场景
 
-1. 深色主题 + 重启 → Dock/状态栏深 rgb(67,73,73)（与 DevEco Studio 一致）✓（既有实测）
-2. 浅色主题 + 重启 → 系统栏回浅 rgb(207,213,212) ✓（既有实测）
+1. 深色主题 + 重启 → Dock/状态栏深 rgb(67,73,73)（与 DevEco Studio 一致）✓（真机实测）
+2. 浅色主题 + 重启 → 系统栏回浅 rgb(207,213,212) ✓（真机实测）
 3. 不重启执行深色 → 浅色 → 深色 → 跟随系统，Dock 均即时跟随 ✓（
    devecocli 标识为 MateBook Pro / emulator / 2in1 的测试设备）；日志依次为
    `light/colorMode:1`、`dark/colorMode:0`、`system/colorMode:-1`。
 4. 场景 3 全程保持最大化（devecocli 布局边界 `[0,0,3120,1955]`），使用 devecocli 点击、
    截图并复核布局 ✓；不纳入普通窗口主题切换。
-5. 文件缺失/损坏不导致入口生命周期异常；运行期损坏时保留当前系统栏模式（既有降级路径，
-   本轮未主动破坏桥文件复测）。
+5. 文件缺失/损坏不导致入口生命周期异常；运行期损坏时保留当前系统栏模式（测试未主动破坏桥文件）。
 
 ## 真机渲染性能基线
 
@@ -213,11 +212,11 @@ HUAWEI MateBook Pro `HAD-W32` / `2in1` / HarmonyOS 7.0.0.115 / API 26 /
 `ROW_OVERSCAN = 2`，动态高度经 `measureElement` 回写。详见
 [docs/ui/chat-virtual-scroll.md](../../../docs/ui/chat-virtual-scroll.md)。
 
-因此「首屏一次性挂载整段历史」不成立，**不要再引入第二套虚拟化**。
+因此「首屏一次性挂载整段会话历史」不成立，**不引入第二套虚拟化**。
 
 ### 残余风险
 
-单轮内部（一条 assistant 回复里的全部 tool 块）不再虚拟化，元素量随工具调用数线性增长。
+单轮内部（一条 assistant 回复里的全部 tool 块）不做虚拟化，元素量随工具调用数线性增长。
 这是唯一可能触发 652ms 量级布局的形态。上线前若要治理，**另开 spec**：需明确单轮挂载上限、
 折叠/分页的交互契约与 E2E，不能在 OHOS 分支里单独做（违反「平台差异只在适配层」）。
 

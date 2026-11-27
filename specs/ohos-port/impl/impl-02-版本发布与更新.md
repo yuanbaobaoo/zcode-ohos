@@ -42,7 +42,7 @@
 2. 基线相同比后缀等级：**base = dev(0) < fix(1) < patch(2)**；
 3. 等级相同比数字（数值比较，`patch10 > patch7`，避免字典序错序）。
 
-历史 tag 里的 `-ohos-fixN` / `-ohos-patchN` 仍能解析；不认识的 tag（如 `-dev`）按 semver 基线参与排序（`shared/ohosReleaseVersion.ts`）。
+`-ohos-fixN` / `-ohos-patchN` 形式的 tag 可以解析；不认识的 tag（如 `-dev`）按 semver 基线参与排序（`shared/ohosReleaseVersion.ts`）。
 
 发版流程：
 
@@ -97,7 +97,7 @@ main 运行时从 `out/metadata/build-meta.json` 的 `ohosReleaseVersion` 读（
 
 互斥复用现有的 `checkForUpdatesInFlight` / generation 机制，轮询只在 idle 或 update-available 态进入。
 
-顺带记一条上游行为：electron-updater 的 Linux 系统包路径（AppImage 之外的 deb / 原生通道）会用 `sudo -n -v` 探授权，这是 v4.0.0 新增的。该调用在鸿蒙上会触发 main 的 libuv spawn 崩溃，所以 `isLinuxSystemPackageUpdate()` 里加了 `isOhosRuntime()` 短路；它本来还要求 `app.isPackaged`（OHOS 恒 false），两道检查之后不可达。
+electron-updater 的 Linux 系统包路径（AppImage 之外的 deb / 原生通道）会用 `sudo -n -v` 探授权。该调用在鸿蒙上会触发 main 的 libuv spawn 崩溃，所以 `isLinuxSystemPackageUpdate()` 里有 `isOhosRuntime()` 短路；它还要求 `app.isPackaged`（OHOS 恒 false），两道检查之后不可达。
 
 ### 真机实证的平台事实（HAD-W32 / HarmonyOS 7）
 
@@ -122,7 +122,7 @@ main 运行时从 `out/metadata/build-meta.json` 的 `ohosReleaseVersion` 读（
 | 场景         | 预期                                                                                                                                                                                                | 状态                                                        |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
 | 版本同步     | CI 打 tag 构建后，`hdc-direct shell "bm dump -n io.github.yuanbaobaoo.zcode"` 的 versionName 等于 tag 版本，versionCode 按公式递增                                                                  | 已验证：v3.14.3-ohos-patch5 → 3.14.3-ohos-patch5 / 31403505 |
-| 发现更新     | 真机装旧 tag 版本，启动或手动「检查更新」，弹窗显示新版本号与日期；点「前往下载」由系统浏览器打开 release 页，弹窗收口、更新入口消失                                                                | 已验证：patch5 检出 patch7 全链路                           |
+| 发现更新     | 真机装一个较早的 tag 版本，启动或手动「检查更新」，弹窗显示新版本号与日期；点「前往下载」由系统浏览器打开 release 页，弹窗收口、更新入口消失                                                        | 已验证：patch5 检出 patch7 全链路                           |
 | 跳过版本     | 点「跳过此版本」后，轮询不再提示该版本；手动检查清除跳过记录后重新可见                                                                                                                              | —                                                           |
 | 已是最新     | 装最新 tag，手动检查提示已是最新                                                                                                                                                                    | —                                                           |
 | 失败韧性     | 断网时轮询静默（只记日志），手动检查弹错误提示，应用功能不受影响                                                                                                                                    | —                                                           |

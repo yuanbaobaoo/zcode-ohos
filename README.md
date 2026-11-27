@@ -76,11 +76,11 @@ pnpm ohos:bundle             # 打包：正式包（production 后端），版�
 
 ## 环境准备
 
-| 依赖                    | 要求                                                                 | 怎么准备                                                                                                                                                            |
-| ----------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Node.js + pnpm          | Node **24.14.0**、pnpm **10.33.2**（以 [mise.toml](mise.toml) 为准） | 装好后跑 `pnpm install`                                                                                                                                             |
-| OHOS command-line-tools | 提供 hvigorw / ohpm / hdc（含 SDK）                                  | **`pnpm ohos:setup` 获取**（下载 2.1–2.7GB、解压后约 7.5GB，缓存到 `packages/desktop/.cache/ohos-clt/`）；也可以自行下载后写进 `.env`；已装过的机器不重复下载，见下 |
-| Electron v40 运行时     | 三件 `.so`、启动器与 resfile 资源，**不入库**                        | 由 `pnpm ohos:setup` 获取（368MB 华为官方原包），校验 sha256                                                                                                        |
+| 依赖                    | 要求                                                                 | 怎么准备                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node.js + pnpm          | Node **24.14.0**、pnpm **10.33.2**（以 [mise.toml](mise.toml) 为准） | 装好后跑 `pnpm install`                                                                                                                                           |
+| OHOS command-line-tools | 提供 hvigorw / ohpm / hdc（含 SDK）                                  | **`pnpm ohos:setup` 获取**（下载 2.1–2.7GB、解压后约 7.5GB，缓存到 `packages/desktop/.cache/ohos-clt/`）；也可以自行下载后写进 `.env`；缓存命中时不重复下载，见下 |
+| Electron v40 运行时     | 三件 `.so`、启动器与 resfile 资源，**不入库**                        | 由 `pnpm ohos:setup` 获取（368MB 华为官方原包），校验 sha256                                                                                                      |
 
 command-line-tools 的解析顺序（三平台一致，都不需要改脚本）：
 
@@ -88,7 +88,7 @@ command-line-tools 的解析顺序（三平台一致，都不需要改脚本）�
    [.env.example](.env.example)，真实环境变量优先）。CI 与已装 DevEco 的机器走这条。
 2. PATH 反推 —— 把 `bin/`（或 `sdk/default/openharmony/toolchains`）加进 PATH，脚本从
    hvigorw 或 hdc 反推根目录。
-3. 项目缓存 `packages/desktop/.cache/ohos-clt/` —— 之前自动下载过的包。
+3. 项目缓存 `packages/desktop/.cache/ohos-clt/` —— 自动下载的缓存包。
 4. 都没有时下载（源与 CI 相同：GitCode `ohos-tools` Release，逐分卷校验 sha256）——
    **只有 `pnpm ohos:setup` 会下载**；`ohos:run` / `ohos:bundle` 缺工具链会直接报错并指向它。
 
@@ -148,9 +148,9 @@ pnpm ohos:run -- --hqf --device 127.0.0.1:5555   # 改了构建产物（out/）�
 
 - `ohos:run` 默认**不重建** JS 产物（`out/`）和 Agent bundle
   （`bundled-agents/linux-arm64/glm/zcode.cjs`）。改了 `packages/*` 的 TS / React 要带 `--build`，
-  改了 `apps/zcode-cli` 要带 `--agent`，否则设备上跑的仍是旧代码；host 与 agent 的协议或配置
+  改了 `apps/zcode-cli` 要带 `--agent`，否则设备上运行的仍是上一次构建；host 与 agent 的协议或配置
   格式一旦错位，agent 会启动即崩（实测报 "Bundled 与 Active ZCode Built-in Release 均不可用"）。
-- UI 与业务开发和平台无关，照旧 `pnpm dev:desktop`（带 HMR）。只有适配层（main 的 ohos 分支、
+- UI 与业务开发和平台无关，照常 `pnpm dev:desktop`（带 HMR）。只有适配层（main 的 ohos 分支、
   终端中继、环境引导）需要上真机。
 - 中文路径别用在鸿蒙工程里：`devecocli create` 与 hvigor 都只接受 ASCII 工程路径。工作区可以带
   中文，工程建在纯 ASCII 目录即可（详见 [specs/ohos-port/impl/impl-04](specs/ohos-port/impl/impl-04-权限文件与凭据.md)）。
@@ -224,7 +224,7 @@ hdc shell "hilog -G 16M" && hdc shell "hilog -x -T Electron" # 应用日志（ma
 | 设备通道：随包 hdc-direct、devecocli 拦截、内置 skill                  | [impl-07 设备通道与调试](specs/ohos-port/impl/impl-07-设备通道与调试.md)                                                          |
 | 开发包身份与独立数据根                                                 | [impl-08 开发包与数据根](specs/ohos-port/impl/impl-08-开发包与数据根.md)                                                          |
 | 投送与语音输入                                                         | [impl-09 投送与语音输入](specs/ohos-port/impl/impl-09-投送与语音输入.md)                                                          |
-| 功能可用性清单（A/B/C）与鸿蒙新增能力                                  | [impl-10 上游能力与鸿蒙新增](specs/ohos-port/impl/impl-10-上游能力与鸿蒙新增.md)                                                  |
+| 功能可用性清单（A/B/C）与鸿蒙新增能力                                  | [summary-01 上游能力与鸿蒙新增](specs/ohos-port/summary/summary-01-上游能力与鸿蒙新增.md)                                         |
 | 治理：单控制通道、15 条不变量、禁止恢复清单                            | [impl-11 平台适配治理与不变量](specs/ohos-port/impl/impl-11-平台适配治理与不变量.md)                                              |
 | 接下来要做的：交付加固、能力收尾、遗留问题、待验证项                   | [plan-01 待实施与路线图](specs/ohos-port/plan/plan-01-待实施与路线图.md)                                                          |
 | 推迟的方案：虚拟屏/虚拟桌面、预装工具与文档环境                        | [defer-01](specs/ohos-port/defer/defer-01-虚拟屏与虚拟桌面.md) / [defer-02](specs/ohos-port/defer/defer-02-预装工具与文档环境.md) |

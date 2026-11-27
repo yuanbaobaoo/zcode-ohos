@@ -4,7 +4,7 @@
 
 macOS / Linux / Windows 三个平台的开发者流程完全一致：`pnpm install` 装依赖 →
 `pnpm ohos:setup` 备齐三类构建输入 → `pnpm ohos:run` / `pnpm ohos:bundle`。
-构建命令只校验输入，不再自己下载。
+构建命令只校验输入，不在构建期下载。
 平台差异只存在于脚本内部（见「Windows 原生构建」），
 不要求开发者按平台换命令、加变量或手工准备工具链。真机接 USB 或网络 hdc 都行。
 
@@ -107,7 +107,7 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 4. 都没有 → 按平台下载（先打印版本、体积、缓存目录），完成后写入 `.env`。
 
 自行下载 command-line-tools 的人不需要跑任何下载命令：把根目录写进 `.env` 的
-`DEVECO_CLI_CLT_PATH`（或 export 同名变量）。脚本只做存在性校验——找不到 `bin/hvigorw` 的旧值会被
+`DEVECO_CLI_CLT_PATH`（或 export 同名变量）。脚本只做存在性校验——找不到 `bin/hvigorw` 的无效值会被
 告警并继续走后面的探测，不会把人引到空目录。
 
 CI（存在 `CI` 变量）只跳过 `postinstall` 的检查：CI 的工具链由 workflow 自己准备，本地脚手架不碰
@@ -119,7 +119,7 @@ stdin/stdout 都是 TTY，被 agent / IDE 的管道接管时都不是。按 TTY 
 
 缓存目录会被写一个 `{"type":"commonjs"}` 的 `package.json` 标记：仓库根 `"type": "module"`，
 而 CLT 的 `hvigorw.js` / `pm-cli.js` 是 CJS，没有这层标记时 Node 会把它们当 ESM 解析并报
-`require is not defined in ES module scope`（复用旧缓存时脚本会自动补写）。
+`require is not defined in ES module scope`（复用已有缓存时脚本会自动补写）。
 
 写盘只发生在 `ohos:setup`；构建命令只读 `.env` / 环境变量 / 缓存，不写入。
 
@@ -149,7 +149,7 @@ stdin/stdout 都是 TTY，被 agent / IDE 的管道接管时都不是。按 TTY 
 - `bundle-ohos.mjs` / `build-ohos.mjs` / `dev-ohos.mjs`：编排，只调用上面几个模块。
 
 命令分组：OHOS 相关 pnpm 脚本统一用 `ohos:<动作>`（`ohos:setup` / `ohos:check` / `ohos:run` /
-`ohos:bundle`），不再使用 `<动作>:…:ohos` 形式。
+`ohos:bundle`），不使用 `<动作>:…:ohos` 形式。
 
 命名口径（新增脚本按此选名）：`<动作>-ohos.mjs` 是**命令入口**，与 pnpm 脚本对应
 （`ohos:run` → `dev-ohos.mjs`、`ohos:bundle` → `bundle-ohos.mjs`），并登记到 `knip.json` 的 `entry`；
@@ -160,12 +160,12 @@ stdin/stdout 都是 TTY，被 agent / IDE 的管道接管时都不是。按 TTY 
 
 三个原生产物要编译，但有两样输入仓库**不收录**：`sqlite3.c`（被 `native/ohos-zcode-sqlite/.gitignore`
 排除）和 `node_api.h`（属于本机 Node 安装内容）。为它们新增环境变量是不可接受的——打包命令没法表达，
-`.env` 也不该堆机器路径。现在由 `ohos-native-deps.mjs` 统一处理：
+`.env` 也不该堆机器路径。由 `ohos-native-deps.mjs` 统一处理：
 
 | 输入          | 查找顺序                                                                                                                                         | 缺失时                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
 | Node 头文件   | 本机 Node 安装（Windows `<root>/include/node`，POSIX `<prefix>/include/node`）→ `packages/desktop/.cache/ohos-native/node-headers/node-v<版本>/` | 从 npmmirror（失败退 nodejs.org）下载 `node-v<版本>-headers.tar.gz`，用官方 `SHASUMS256.txt` 校验 sha256 后解包进缓存 |
-| sqlite 融合源 | `packages/desktop/native/ohos-zcode-sqlite/sqlite3.c`（历史手工放置/上次 staging 的拷贝）→ `.cache/ohos-native/sqlite-amalgamation-3530400/`     | 下载官方 `sqlite-amalgamation-3530400.zip`，按锁定 sha256 校验后解包进缓存                                            |
+| sqlite 融合源 | `packages/desktop/native/ohos-zcode-sqlite/sqlite3.c`（手工放置或 staging 拷贝）→ `.cache/ohos-native/sqlite-amalgamation-3530400/`              | 下载官方 `sqlite-amalgamation-3530400.zip`，按锁定 sha256 校验后解包进缓存                                            |
 
 `.cache` 已被仓库 `.gitignore` 覆盖，所以这些下载物永远不入库；缓存命中即跳过，不重复联网。
 获取入口是 `pnpm ohos:setup`（内部调 `ensureNodeHeaders` / `ensureSqliteSources`）；构建期用
@@ -198,7 +198,7 @@ CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <�
   → `dist/ZCode-4.0.0-ohos-arm64-unsigned.hap`（523MB）+ `artifact-name.txt`。
 - 原生编译输入由缓存自动补齐：该机 Node 安装没有 `include/node`，首次构建自动下载 Node 24.9.0 头文件与
   sqlite 融合源到 `packages/desktop/.cache/ohos-native/`，之后复用；全程没有为输入设置任何环境变量。
-- 2026-11-25 清空环境实测：删 `.env` 与两个 cache 后跑 `pnpm ohos:setup` → 获取 CLT（**9 分 06 秒**，
+- 清空环境实测：删 `.env` 与两个 cache 后跑 `pnpm ohos:setup` → 获取 CLT（**9 分 06 秒**，
   含下载/校验/解压）并回写 `.env`；随后 `pnpm ohos:bundle` → `BUILD SUCCESSFUL 4 分 01 秒`，
   sha256 `024ea443…303cf8`。全过程只靠 `.env`，没有 export 任何 OHOS 变量。
 
@@ -252,7 +252,7 @@ CI 配置在 `.github/workflows/ohos-hap.yml`，要点：
   返回的是前端壳，下不了。
 - Electron 运行时同样从 GitHub Release `tools` 取：新 clone 跑一次 `pnpm ohos:setup` 要下 368MB
   （含未裁剪的调试库），CI 每次无缓存时也要下，这是选官方原包的既定代价；本地之后命中已解出的
-  `ohos/` 资源，不再重复下。
+  `ohos/` 资源，不重复下载。
 - amd64 容器要 `apt install libgl1 libx11-6`：HMS 工具链的 `libimage_transcoder_shared.so` 运行时
   依赖它们，缺了 CompileResource 会失败。io_uring 补丁是纯 Node 实现，不需要 python3。
 
@@ -294,7 +294,7 @@ pnpm ohos:run -- --hqf    # 增量热推（单设备，要 --device 指定）：
                           # 无基线 / 未安装 / 有删除 / 变更超阈值时自动回退全量
 ```
 
-`--build` 必须隐含 agent 重建：glm 默认是从 `bundled-agents` 的旧产物 stage 的，漏掉这一步会把
+`--build` 必须隐含 agent 重建：glm 默认从 `bundled-agents` 的已有产物 stage，漏掉这一步会把
 `apps/zcode-cli` 的改动静默撤掉（官方插件会整体消失）。
 
 手动分步（正式身份，product=default）。手动步骤里的 `hvigorw` / `hdc` 取自 `.env` 指向的 CLT
@@ -322,10 +322,10 @@ hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 
 | 现象                                                                         | 原因与处理                                                                                                                                                                               |
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| "1 秒构建成功"，装上还是旧包                                                 | hvigor 增量不感知 resfile 变化。手动装机前清 `packages/desktop/ohos/{.hvigor,entry/build,web_engine/build}`，bundle/dev 脚本已自动处理                                                   |
+| "1 秒构建成功"，装上还是上一版                                               | hvigor 增量不感知 resfile 变化。手动装机前清 `packages/desktop/ohos/{.hvigor,entry/build,web_engine/build}`，bundle/dev 脚本已自动处理                                                   |
 | `aa start` 报 10106102                                                       | 设备锁屏。developer mode 不会自动解锁，手动解锁后重试                                                                                                                                    |
 | 看不到应用日志                                                               | console.log 进 hilog（tag `Electron`），默认缓冲几十秒就被系统日志滚没。先 `hdc shell "hilog -G 16M"`，再 `hdc shell "hilog -x -T Electron"`                                             |
-| HAP libs 里 .node/.so 的 md5 对不上                                          | hvigor 会 strip 去符号，正常现象。对账用行为验证，别按 md5 判旧产物                                                                                                                      |
+| HAP libs 里 .node/.so 的 md5 对不上                                          | hvigor 会 strip 去符号，正常现象。对账用行为验证，别按 md5 判断产物是否更新                                                                                                              |
 | 报「没有 `<平台>` 的 command-line-tools 自动获取源」                         | 当前平台/架构不在自动获取清单里（清单见 `ohos-clt.mjs`）。手动装 CLT 后设 `DEVECO_CLI_CLT_PATH` 或把 `bin/` 加进 PATH                                                                    |
 | 构建报「Electron 运行时或 resfile 资源缺失」                                 | 构建期只校验不下载：先跑 `pnpm ohos:setup`（或单跑 `fetch-ohos-runtime.mjs`）                                                                                                            |
 | 构建报「未找到 Node 头文件 / sqlite 融合源」                                 | 同上：`pnpm ohos:setup` 一并备齐原生编译输入（约 13MB），也可手工预热 `ohos-native-deps.mjs`                                                                                             |
@@ -337,14 +337,14 @@ hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 
 ### 调试端口（两个，别混）
 
-| 端口 | 归谁                                                                          | 怎么用                                                                                                                                                              |
-| ---- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 9229 | renderer 的 Chromium DevTools（main 早期设的 `--remote-debugging-port=9229`） | `hdc fport tcp:9229 tcp:9229` 后开 `chrome://inspect`，能取 DOM 和 Performance trace；仓库的真机 UI 自动化（`ohos-device-cdp.mjs` 的 `ZCODE_CDP_BASE`）默认连这个口 |
-| 9330 | main 进程的 Node inspector（厂商默认参数 `--inspect=9330`）                   | 需要调试 main 时单独 fport                                                                                                                                          |
+| 端口 | 归谁                                                                              | 怎么用                                                                                                                                                              |
+| ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9229 | renderer 的 Chromium DevTools（main 启动时设置的 `--remote-debugging-port=9229`） | `hdc fport tcp:9229 tcp:9229` 后开 `chrome://inspect`，能取 DOM 和 Performance trace；仓库的真机 UI 自动化（`ohos-device-cdp.mjs` 的 `ZCODE_CDP_BASE`）默认连这个口 |
+| 9330 | main 进程的 Node inspector（厂商默认参数 `--inspect=9330`）                       | 需要调试 main 时单独 fport                                                                                                                                          |
 
-历史坑：厂商默认参数原来是 `--inspect`（默认 127.0.0.1:9229），会抢占 9229，导致
+厂商默认参数里的 `--inspect`（默认 127.0.0.1:9229）会抢占 9229，导致
 `remote-debugging-port` 绑定失败，`chrome://inspect` 里只能看到 `node.js/…` 的 Node target，
-`ohos-device-cdp.mjs` 报 `no page target`（真机实测确认）。所以 `--inspect` 固定在 9330，9229 留给
+`ohos-device-cdp.mjs` 报 `no page target`（真机实测确认）。因此 `--inspect` 固定在 9330，9229 留给
 renderer。
 
 真机 UI 自动化的用法见 `packages/desktop/scripts/ohos-device-cdp.mjs` 头注。

@@ -116,11 +116,11 @@ devecocli 不读 PATH：它从 `DEVECO_CLI_CLT_PATH`（或其 auto-detect）推�
 启动器退出 127。限制：devecocli 若在某版本改变 hdc 推导方式，拦截会失效，届时回到
 skill 的「直接用 hdc-direct」路径。
 
-## hdc-direct 认证状态机修复（0.3.1）
+## hdc-direct 认证状态机（0.3.1）
 
 daemon 在公钥已受信任时，提交公钥后**直接返回 `AUTH_OK`（4）**，既不下发签名挑战，也不发收尾 `CHANNEL_CLOSE`；pubkey 阶段收到 OK 即视为认证完成。签名路径的收尾 CLOSE 用可选短等待。
 
-本仓库依赖 **v0.3.1** tgz（`packages/desktop/package.json`），无本地 patch；同步维护回归测试（伪造已信任公钥的 daemon）。
+本仓库依赖 **v0.3.1** tgz（`packages/desktop/package.json`）；回归测试覆盖伪造已信任公钥的 daemon。
 
 ## 失败模式
 

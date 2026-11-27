@@ -9,7 +9,7 @@
 
 | ID       | 主题             | 方案要点                                                                                                                                                                                                                   | 位置                                                                         | 工期     | 风险 | 依赖 |
 | -------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------- | ---- | ---- |
-| **P0-1** | 打包期签名预检   | 解析 signingConfig 指向的 `.p7b`：`bundle-name` 与 `AppScope/app.template.json5` 一致、`allowed-acls` ⊇ `module.json5` 受限权限、`not-after` 未过期；不通过即 fail fast 并列出缺项；无签名材料时跳过（照旧出 unsigned）    | 下游 `packages/desktop/scripts/`（复用 `ohos-dev-identity.mjs` 的 p7b 解析） | 0.5–1 天 | 低   | 无   |
+| **P0-1** | 打包期签名预检   | 解析 signingConfig 指向的 `.p7b`：`bundle-name` 与 `AppScope/app.template.json5` 一致、`allowed-acls` ⊇ `module.json5` 受限权限、`not-after` 未过期；不通过即 fail fast 并列出缺项；无签名材料时跳过（仍输出 unsigned）    | 下游 `packages/desktop/scripts/`（复用 `ohos-dev-identity.mjs` 的 p7b 解析） | 0.5–1 天 | 低   | 无   |
 | **P0-2** | 正式签名 runbook | [impl-01](../impl/impl-01-构建与打包.md) 增一节：AGC 建应用 → 申请 ACL 清单 → release 证书/profile → `build-profile.json5` → 打包 → `verify-app` → 干净设备 install 验收；附 9568289 / 00303074 / 9568446 / 9568448 对照表 | 文档                                                                         | 0.5 天   | 低   | 无   |
 | **P1-1** | App Bundle 出包  | `ohos:bundle -- --app-bundle`：`hvigorw assembleApp -m project -p product=…`（约 525 MB）+ app 级签名；文档说明 `.app` 不能 `hdc install`，需 `bm install -p` 或应用市场通道                                               | 下游脚本 + 文档                                                              | 1 天     | 中   | P0-1 |
 | **P1-3** | 启动失败诊断增强 | `DatabaseStartupState` 增加 `dataBaseDir`（脱敏）与 `sqliteBackend`；"导出日志"附 `[ohos-bootstrap]`、`[ohos-sqlite]`、`[credential]` 关键行摘要                                                                           | 上游 shared（小改）+ 下游日志                                                | 1 天     | 低   | 无   |
@@ -62,7 +62,7 @@
 
 这些不是功能开发，只是把「不知道」变成「知道」；验证完就写进对应文档并把行删掉。
 
-| 项                         | 现在                                                                | 怎么验                                                     |
+| 项                         | 现状                                                                | 怎么验                                                     |
 | -------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------- |
 | 用户环境里有没有 `python3` | 未知，HAP 不带托管 python                                           | 终端跑 `command -v python3` 和 `python3 -c "import docx"`  |
 | 「跟随系统」界面语言       | 依赖端口的 `getPreferredSystemLanguages`，是否实现未验              | 界面语言设成跟随系统，系统切英文后重启看                   |

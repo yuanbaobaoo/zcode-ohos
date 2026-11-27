@@ -67,7 +67,7 @@
 
 要让窗口级 `dataReceive` 真的送达，三件事都要对：
 
-1. `targetSdkVersion: '26.0.0'`。不设的话华为分享根本不会把本应用的能力发布给手机侧；另外 hvigor 对 API 26+ 只认新格式 `'26.0.0'`，旧式 `'7.0.0(26)'` 会报 api version illegal。
+1. `targetSdkVersion: '26.0.0'`。不设的话华为分享根本不会把本应用的能力发布给手机侧；另外 hvigor 对 API 26+ 只认新格式 `'26.0.0'`，`'7.0.0(26)'` 这类写法会报 api version illegal。
 2. 注册要挂在**实际加载的主页面**上。NodeHandle 形态的设备加载的是 `pages/NodeHandleWindow`（`WebBaseAbility.getContentPath` 按特性二选一），所以两个页面都接。
 3. `receive()` 要传 `fileUri.getUriFromPath()` 得到的 URI，并且目标目录先建好（对齐 26 版官方示例）。
 
@@ -100,7 +100,7 @@ Composer 麦克风输入在 HarmonyOS PC 上的可用化。产品语义（点击
 
 | 关注点   | 现状                                                                                                                                                                                                                         |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 平台开关 | `supportsMicrophoneCapture: true`（含 OHOS），入口与桌面一致，不再置灰                                                                                                                                                       |
+| 平台开关 | `supportsMicrophoneCapture: true`（含 OHOS），入口与桌面一致，不置灰                                                                                                                                                         |
 | 权限声明 | `entry/src/main/module.json5` 声明 `ohos.permission.MICROPHONE`（`user_grant`，reason `$string:microphone_reason`，`when: inuse`）                                                                                           |
 | 权限申请 | main 的 `ensureMicrophoneAccess` 只处理 darwin/win32，OHOS 返回 `unsupported`（不阻断）；真正的授权弹窗由 ArkWeb 在 `getUserMedia` 时经适配层 `PermissionManagerAdapter` 触发（`'microphone' → ohos.permission.MICROPHONE`） |
 | 设置页   | 没有 OHOS 的 `microphone.openSettings`，拒绝后不跳系统设置（见 §5）                                                                                                                                                          |
@@ -148,7 +148,7 @@ Composer 麦克风输入在 HarmonyOS PC 上的可用化。产品语义（点击
 ### 6 不变量
 
 1. 语音文字只有编辑器 handle 一份；`useComposerVoiceInput` 不保存第二份。
-2. 每次录音一个 attemptId，旧 attempt 的事件与异步回调丢弃。
+2. 每次录音一个 attemptId，上一次 attempt 的事件与异步回调丢弃。
 3. 录音中用户修改输入框 / 发送，与点击停止同一流程：flush 尾块 + finish + 等最终结果。
 4. 不加客户端超时，依赖服务端；等待期间切换会话或卸载则中止发送。
 5. 只有用户点击麦克风才请求系统权限；启动与状态回流不弹窗。

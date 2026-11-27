@@ -1,20 +1,20 @@
 # impl-06 本机电脑控制（CUA）
 
-> 状态：已实现（真机验证 2026-11-27）· 执行端：随包 ArkTS HAR，跑在独立 `:cua` 进程
+> 状态：已实现（真机验证）· 执行端：随包 ArkTS HAR，跑在独立 `:cua` 进程
 > 上游接口：`computer-use` 工具面；本文是该能力在鸿蒙上的**唯一**规格
 
 ZCode 在鸿蒙本机上做 Computer Use：截图、点击/拖拽/滚动、输入、按键、窗口与应用状态、跨应用拉起、帧流录屏，并在屏幕上显示 Agent 指针。
 
 - 执行端是随包的 **ArkTS 服务**（`ohos/cua` HAR），不经 hdcd，也不需要开发者模式。
 - 前提只有两个产品权限：**辅助操作**（`CONTROL_DEVICE`）+ **截屏**（`CUSTOM_SCREEN_CAPTURE`）。
-- 控制发生在**真实屏**（`displayId = 0`）；虚拟屏 + PiP 已于 2026-11-27 删除，历史与重启条件见 [defer-01](../defer/defer-01-虚拟屏与虚拟桌面.md)。
+- 控制发生在**真实屏**（`displayId = 0`）。
 
 ## 1 目标与非目标
 
 |        | 内容                                                                                                                                            |
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 目标   | 复用上游 CUA 的工具面与调用链，只在 runtime 实现层接一个 OHOS 后端；设置页可门控、状态可回流、权限丢了能回收；Agent 操作在屏幕上可见            |
-| 非目标 | 不做审批 UI（沿用 CUA 既有授权流程）；不恢复 dev 档的 hdcd 控制动作；不实现原生 AVScreenCapture 录屏（要 manual_settings 加指纹，三方代劳不了） |
+| 非目标 | 不做审批 UI（沿用上游 CUA 授权流程）；不提供 dev 档的 hdcd 控制动作；不实现原生 AVScreenCapture 录屏（要 manual_settings 加指纹，三方代劳不了） |
 
 ## 2 架构
 
@@ -85,7 +85,7 @@ CUA HAR 的边界：不 import `EntryAbility`、workspace、项目/会话 UI、E
 - **启动不弹任何授权框**：应用启动、状态回流、权限变化都不弹，只在用户点「去开启」时才跳设置页。
 - **权限丢了要回收**：`useOhosCuaPermissionReconcile` 在 App 挂载时读一次状态；缺一个权限且插件仍启用 → `setEnabled(false)` 加 toast，开关回到关闭。权限恢复不会自动重开。
 - **录屏不需要第三个权限**：帧流复用截屏权限，不声明 `CUSTOM_SCREEN_RECORDING`。
-- **门禁口径**：只有 `controlDevice && screenCapture` 两个权限。ArkTS 写入的 `permissions`、main 的解析与 UI 的判定是同一口径；虚拟屏与悬浮窗权限已随虚拟屏方案删除，不再参与门禁。
+- **门禁口径**：只有 `controlDevice && screenCapture` 两个权限。ArkTS 写入的 `permissions`、main 的解析与 UI 的判定是同一口径；`ACCESS_VIRTUAL_SCREEN` / `FLOAT_VIEW` 不声明、不参与门禁。
 
 ## 4 真屏控制与会话模型
 
@@ -121,13 +121,13 @@ P1 用「单应用前台」逼近 mac / win 上的 PiP 隔离：
 - `reset` 隐藏并销毁指针窗口；`dispose()` 只停轮询与权限轮询（不碰窗口），真正回收靠 `shutdown` → `terminateSelf` 让 `:cua` 进程退出，窗口随进程消失。
 - ACL 关键：`devecocli signature generate --force --product dev` 生成的 `dev_ohos_*.p7b` 的 `allowed-acls` 必须包含 `SYSTEM_FLOAT_WINDOW`；`app.json5` 的 bundleName 必须与 dev Profile 的 bundle-name 一致，否则 SignHap 报 bundleName mismatch。
 
-真机验证（2026-11-27，3120×2080 物理屏）：`move 800 500` 后截图在 (800,500) 见红色箭头；`move 1000 600` 返回 `{"done":true}` 且指针可见。
+真机验证（3120×2080 物理屏）：`move 800 500` 后截图在 (800,500) 见红色箭头；`move 1000 600` 返回 `{"done":true}` 且指针可见。
 
 **否决过的做法**（不要再试）：
 
 - 在 ZCode 主窗口内画指针：只覆盖 ZCode，用户在别的应用上看不到 Agent 点了哪；
 - 用普通应用窗口（非 `TYPE_FLOAT`）做覆盖层：会抢焦点、拦截用户输入；
-- 用已随虚拟屏删除的悬浮窗（`FloatViewController`）做跟随指针：它没有 move API，只能当状态提示窗；
+- 用系统悬浮窗（`FloatViewController`）做跟随指针：它没有 move API，只能当状态提示窗；
 - 只在截图里画指针而不在屏幕上显示：用户只能在下一次截图里看到，不是实时反馈（当前是「屏幕上可见 + 截图里也标记」两件一起做）。
 
 ## 7 工具面与规则（P0）
@@ -136,7 +136,7 @@ P1 用「单应用前台」逼近 mac / win 上的 PiP 隔离：
 
 | 规则                     | 做法                                                                                                                                                   | 为什么                                                                                                                                   |
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `app_ref` 才是 SDK 字段  | 解析顺序 `app_ref` → `app` / `app_id` / `target_app`；`{name}` 走内置别名（default browser / browser / 浏览器 → `com.huawei.hmos.browser`）            | 以前只读 `app` 系列，拉起路径从没执行过，`get_app_state` 永远落在伪桌面                                                                  |
+| `app_ref` 才是 SDK 字段  | 解析顺序 `app_ref` → `app` / `app_id` / `target_app`；`{name}` 走内置别名（default browser / browser / 浏览器 → `com.huawei.hmos.browser`）            | 只读 `app` 系列会丢失 `app_ref`，`get_app_state` 落在伪桌面                                                                              |
 | 拉起用 launcher want     | `{bundleName, action:"ohos.want.action.home", entities:["entity.system.home"]}`，失败再回退显式 `EntryAbility`                                         | 真机实证：浏览器 `com.huawei.hmos.browser` 用显式 `EntryAbility` 报 ability not found，launcher want 能成                                |
 | 不枚举应用               | `list_apps` 返回伪桌面加内置候选（浏览器 / Chromium / 设置 / 文件 / 记事本 / 计算器），并明示"非完整列表"                                              | 公开 SDK 没有 bundle 列表 API：`getAllBundleInfo` 不存在，`getVisibleWindowInfo` 要 `VISIBLE_WINDOW_INFO`（201）。宁可给候选，不编造应用 |
 | 文本输入默认走剪贴板     | `type` 与 `paste` 都落 `paste` op（pasteboard + KEYCODE_PASTE，Ctrl+V 兜底），ASCII 也一样                                                             | KeyCode 注入会被输入法截获：真机实证地址栏只落下 `wwwbai`、候选 `bai'du'com`。只有显式 `strategy:"event"` 才逐字符发 KeyCode             |
@@ -144,7 +144,7 @@ P1 用「单应用前台」逼近 mac / win 上的 PiP 隔离：
 | 没有 AX 也返回可动作状态 | `get_app_state` 恒返回 visual mode 加截图，附带 `display`、`windows`（窗口矩形）与 `target_window`                                                     | 缺 elements / window 时客户端会把结果拒掉；`getApp()` 不能因此失败                                                                       |
 | 状态给真实值             | `bridge_alive` 读 token / status 文件；`screen_recording` 用最近一次截图结果；截图结果补 `width` / `height`                                            | 面板上的状态要能对上现实                                                                                                                 |
 
-**发布时注意**：CUA 的工具面由 `node-repl-host` 插件的 `dist/mcp/server.js` 携带（`@zcode/zcode-cua` 构建时被打进这个 bundle）。只改 `packages/zcode-cua` 不会进 HAP，必须同时重建 `@zcode/node-repl-host`；已装过插件的设备还会复用旧缓存，所以还要同时 bump `apps/zcode-cli/packages/node-repl-host/package.json`、同目录 `.zcode-plugin/plugin.json` 与 `bootstrap/src/app/official-plugin-definitions.ts` 里 `node-repl-host` 的 `version`（当前 `0.7.4`），让 seed marker 版本对不上、重新 seed。
+**发布时注意**：CUA 的工具面由 `node-repl-host` 插件的 `dist/mcp/server.js` 携带（`@zcode/zcode-cua` 构建时被打进这个 bundle）。只改 `packages/zcode-cua` 不会进 HAP，必须同时重建 `@zcode/node-repl-host`；设备上已有插件缓存时会复用，因此还要同时 bump `apps/zcode-cli/packages/node-repl-host/package.json`、同目录 `.zcode-plugin/plugin.json` 与 `bootstrap/src/app/official-plugin-definitions.ts` 里 `node-repl-host` 的 `version`（当前 `0.7.4`），使 seed marker 版本变化并重新 seed。
 
 ## 8 生命周期与清理
 
@@ -171,7 +171,7 @@ Agent stop / reset
 | 工具返回 `not_authorized`            | 辅助操作或截屏没授予；注入返回 201         | 设置页「去开启」→ 系统设置页                                       |
 | `unavailable`（截图）                | 权限被撤销，或截屏 API 失败                | 看 `checkScreenCapturePermission` 日志与权限状态                   |
 | 开关锁定、点「去开启」跳到应用信息页 | 缺截屏（正常分流）                         | 在应用信息页同时打开「截屏」与「辅助操作」                         |
-| 点击没反应                           | 坐标基于旧布局，或目标窗口失焦             | 先 `get_app_state` 重新取布局                                      |
+| 点击没反应                           | 坐标基于上一轮布局，或目标窗口失焦         | 先 `get_app_state` 重新取布局                                      |
 | 拉起无效                             | bundle / ability 不匹配                    | 用 `launch` 校验 bundle，必要时回退 launcher want                  |
 | `helper_unavailable`                 | 桥 token 缺失，或 `:cua` 没起来            | 重启应用；确认 `CuaHelperAbility onCreate` / `bridge ready`        |
 | 指针不动 / 看不到                    | `SYSTEM_FLOAT_WINDOW` ACL 缺失或窗口被隐藏 | 查 hilog `create cursor window` / ACL 与签名，20s 空闲后本就会隐藏 |
@@ -218,25 +218,25 @@ CUA 的每一层都经由 `mcp__node_repl__js`；该工具缺席时，技能加�
 
 ### 12.1 症状速查
 
-| 症状                                                   | 根因                                                                        | 处置                                                                               |
-| ------------------------------------------------------ | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| MCP 面板全红「MCP 进程启动失败」，`ps` 无 `server.mjs` | bundle 树 ELF 无执行位 → `execve` EACCES                                    | 已修：`resolveOhosSpawnableNodeExecPath`                                           |
-| 会话工具面无 `mcp__node_repl__js`（面板可能绿）        | ① 同上；② MCP 服务器启动晚于本轮工具表生成                                  | ① 已修；② 下一轮 `initializeMcp` 会补注册；持续缺失按 §12.2 取证                   |
-| Agent 在 Bash 里翻 socket、自造 bridge                 | 没拿到 `mcp__node_repl__js`，退化为旁路探索                                 | 修上一条即消失；别按它猜的路径排查                                                 |
-| 开关能开，但会话里没有 `agent.computerUse` 工具        | 插件未启用，或 `node_repl` 宿主没注册（Browser Use 与 Computer Use 都关时） | 查插件启用态与 `ps` 里的 `server.mjs`；见本文 §2                                   |
-| 截图 `unavailable`                                     | 权限被撤销 / 截屏 API 失败                                                  | 查 `checkScreenCapturePermission` 日志                                             |
-| 录屏 0 帧                                              | 截屏失败 / 权限撤销                                                         | 先验证单张截图；帧流复用截屏权限                                                   |
-| CUA 报 "runtime bridge is unavailable"                 | ① runtime 标记被 env 清洗；② broker UDS 落真实 home 被拦                    | 已修：`ZCODE_OHOS_CUA_RUNTIME` + `ZCODE_OHOS_SOCKET_DIR`                           |
-| 模型说 "no window bound"，转去 `list_windows`          | `list_apps` 只给内置候选（公开 SDK 无法枚举应用）                           | 已修：`list_apps` 明示「非完整列表」+ `get_app_state(appRef)` 透明拉起             |
-| 应用启动后开关仍 ON、权限其实已撤销                    | 插件启用态持久化                                                            | 已修：`useOhosCuaPermissionReconcile` 启动回收（见本文 §3）                        |
-| 工具能执行但屏幕上没有指针                             | 指针窗口依赖 `SYSTEM_FLOAT_WINDOW` ACL；20s 空闲后会隐藏                    | 查 hilog `cursor overlay unavailable`；确认 dev Profile 的 `allowed-acls` 含该权限 |
-| CUA 首次调用超时 / `helper_unavailable`                | `:cua` 没被拉起，或 token 未生成                                            | 看 `start.request` 是否被消费、`CuaHelperAbility onCreate` 与 `bridge ready`       |
+| 症状                                                   | 根因                                                                        | 处置                                                                                                   |
+| ------------------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| MCP 面板全红「MCP 进程启动失败」，`ps` 无 `server.mjs` | bundle 树 ELF 无执行位 → `execve` EACCES                                    | 运行时用 `resolveOhosSpawnableNodeExecPath` 解析可执行 node                                            |
+| 会话工具面无 `mcp__node_repl__js`（面板可能绿）        | ① 同上；② MCP 服务器启动晚于本轮工具表生成                                  | ① 由 `resolveOhosSpawnableNodeExecPath` 处理；② 下一轮 `initializeMcp` 会补注册；持续缺失按 §12.2 取证 |
+| Agent 在 Bash 里翻 socket、自造 bridge                 | 没拿到 `mcp__node_repl__js`，退化为旁路探索                                 | 拿到 `mcp__node_repl__js` 后即恢复；别按它猜的路径排查                                                 |
+| 开关能开，但会话里没有 `agent.computerUse` 工具        | 插件未启用，或 `node_repl` 宿主没注册（Browser Use 与 Computer Use 都关时） | 查插件启用态与 `ps` 里的 `server.mjs`；见本文 §2                                                       |
+| 截图 `unavailable`                                     | 权限被撤销 / 截屏 API 失败                                                  | 查 `checkScreenCapturePermission` 日志                                                                 |
+| 录屏 0 帧                                              | 截屏失败 / 权限撤销                                                         | 先验证单张截图；帧流复用截屏权限                                                                       |
+| CUA 报 "runtime bridge is unavailable"                 | ① runtime 标记被 env 清洗；② broker UDS 落真实 home 被拦                    | 由 `ZCODE_OHOS_CUA_RUNTIME` + `ZCODE_OHOS_SOCKET_DIR` 保证                                             |
+| 模型说 "no window bound"，转去 `list_windows`          | `list_apps` 只给内置候选（公开 SDK 无法枚举应用）                           | `list_apps` 标注「非完整列表」；`get_app_state(appRef)` 透明拉起                                       |
+| 应用启动后开关仍 ON、权限其实已撤销                    | 插件启用态持久化                                                            | `useOhosCuaPermissionReconcile` 启动回收（见本文 §3）                                                  |
+| 工具能执行但屏幕上没有指针                             | 指针窗口依赖 `SYSTEM_FLOAT_WINDOW` ACL；20s 空闲后会隐藏                    | 查 hilog `cursor overlay unavailable`；确认 dev Profile 的 `allowed-acls` 含该权限                     |
+| CUA 首次调用超时 / `helper_unavailable`                | `:cua` 没被拉起，或 token 未生成                                            | 看 `start.request` 是否被消费、`CuaHelperAbility onCreate` 与 `bridge ready`                           |
 
 ### 12.2 取证工具箱（按可靠性）
 
 | 工具                                                                                | 用途                            | 注意                                                                    |
 | ----------------------------------------------------------------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
-| `ps -ef \| grep 'server.mjs'`                                                       | 最硬证据：MCP 是否真的 spawn    | 比面板可信；进程活着 = spawn 修复生效                                   |
+| `ps -ef \| grep 'server.mjs'`                                                       | 最硬证据：MCP 是否真的 spawn    | 比面板可信；进程活着 = spawn 正常                                       |
 | `ps -ef \| grep ':cua'`                                                             | CUA Helper 是否在跑             | 只有调用过 CUA 才会出现；stop 后应消失                                  |
 | `~/.zcode/cli/rollout/model-io-<sessionId>.jsonl`（开发态在 `cli/debug/`）          | 唯一能证明「模型发了什么」      | 区分模型能力问题与 harness 丢参                                         |
 | MCP 面板                                                                            | 服务器连接状态                  | 面板与故障排查走独立进程；面板绿 ≠ 会话工具面有                         |
