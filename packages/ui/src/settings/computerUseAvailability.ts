@@ -90,12 +90,21 @@ export function isOhosComputerControlPermissionGranted(
   if (status?.supported !== true) return false;
   const permissions = status.permissions;
   if (permissions) {
-    return permissions.controlDevice && permissions.screenCapture;
+    return (
+      permissions.controlDevice &&
+      permissions.screenCapture &&
+      permissions.virtualScreen &&
+      permissions.floatView
+    );
   }
   return status.granted === true;
 }
 
-export type OhosMissingPermission = "controlDevice" | "screenCapture";
+export type OhosMissingPermission =
+  | "controlDevice"
+  | "screenCapture"
+  | "virtualScreen"
+  | "floatView";
 
 /**
  * 权限丢失后是否需要把「电脑控制」插件关掉（spec 15 聚合门禁）：
@@ -118,16 +127,18 @@ export function listMissingOhosPermissions(
   status: OhosComputerControlStatus | undefined,
 ): OhosMissingPermission[] {
   if (status?.supported !== true) {
-    return ["controlDevice", "screenCapture"];
+    return ["controlDevice", "screenCapture", "virtualScreen", "floatView"];
   }
   const permissions = status.permissions;
   if (!permissions) {
     return status.granted === true
       ? []
-      : ["controlDevice", "screenCapture"];
+      : ["controlDevice", "screenCapture", "virtualScreen", "floatView"];
   }
   const missing: OhosMissingPermission[] = [];
   if (!permissions.controlDevice) missing.push("controlDevice");
   if (!permissions.screenCapture) missing.push("screenCapture");
+  if (!permissions.virtualScreen) missing.push("virtualScreen");
+  if (!permissions.floatView) missing.push("floatView");
   return missing;
 }

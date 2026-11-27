@@ -8,6 +8,7 @@
   "main": "",
   "version": "1.0.0",
   "dependencies": {
+    "cua": 'file:../cua',
     "web_engine": 'file:../web_engine',
   }
 }

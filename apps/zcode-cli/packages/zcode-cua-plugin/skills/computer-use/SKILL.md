@@ -1,6 +1,6 @@
 ---
 name: computer-use
-description: "Use when a task needs a native desktop app's own UI or the OS. For anything inside a web page, use Browser Use. Main agent only."
+description: "Use when the user asks for 电脑控制/计算机控制/computer control, or a task needs a native desktop app's own UI or the OS (including the system default browser). For web pages inside ZCode's browser surface use Browser Use. Main agent only."
 ---
 
 # Computer Use
@@ -8,11 +8,34 @@ description: "Use when a task needs a native desktop app's own UI or the OS. For
 Read or operate the UI of native apps on the user's computer.
 
 - Prefer a dedicated connector, API, CLI or skill when one can complete the task.
-- For browser and web tasks, use Browser Use instead.
+- **Browser Use only controls ZCode's in-app browser surface / web pages.** To operate the
+  system default browser app, a native app window, or the OS, use Computer Use.
+- If the user says "电脑控制" / "computer control", use Computer Use even when the
+  target is a browser.
 - Do not use AppleScript, `osascript`, JXA, System Events, shell commands, or any
   other UI-automation technology unless the user explicitly asks for that
   technology.
 - Main agent only. Never delegate Computer Use to a subagent.
+
+## HarmonyOS
+
+On HarmonyOS the Computer Use runtime ships inside the app:
+
+- Use **agent.computerUse** only. Never use **hdc**, **adb**, shell commands, or
+  another UI-automation technology to launch or observe apps.
+- The bootstrap below reads **ZCODE_CUA_PLUGIN_ROOT**; if it is missing, report
+  **HELPER_UNAVAILABLE** instead of searching the filesystem or calling **hdc**.
+- Default target is the current screen (display 0). Do **not** call
+  **virtual_screen_start** unless the user explicitly asks for an isolated preview;
+  real-screen mode shares the user's desktop and does not create a floating preview.
+- If virtual-screen mode is explicitly requested, the app shows a floating preview;
+  closing that preview ends the session and destroys the virtual screen.
+- There is no accessibility tree on this platform: observe with screenshots and
+  act on screenshot coordinates (visual mode).
+- A red agent cursor overlay follows move/click on the real screen; clicking pulses
+  the cursor. Screenshots also include the last move/click marker.
+- When the requested task is complete, call **agent.computerUse.stop()** before
+  replying. Do not leave a session running after the final response.
 
 ## Bootstrap every call
 

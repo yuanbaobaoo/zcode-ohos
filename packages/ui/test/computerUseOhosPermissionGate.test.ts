@@ -221,7 +221,12 @@ describe("OHOS 辅助操作门控（ComputerUseSection）", () => {
     h.status = {
       supported: true,
       granted: false,
-      permissions: { controlDevice: true, screenCapture: false },
+      permissions: {
+        controlDevice: true,
+        screenCapture: false,
+        virtualScreen: true,
+        floatView: true,
+      },
     };
     h.statusReady = true;
     await renderSection();

@@ -1,4 +1,5 @@
 /* eslint-disable max-lines -- shared node_repl host 的 worker、CUA bridge 和生命周期必须保持同一边界。 */
+import { existsSync, readdirSync } from "node:fs";
 import { access } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
@@ -69,11 +70,33 @@ export const NODE_REPL_MCP_PROCESS_TITLE = "zcode-node-repl-mcp";
 const pluginRoot = process.env.ZCODE_PLUGIN_ROOT ?? process.env.CLAUDE_PLUGIN_ROOT ?? process.cwd();
 // CUA 与 Browser Use 共用 node_repl host，但文档和 native 依赖必须按领域隔离；
 // 否则 CUA skill 会因为 host root 恰好来自 Browser Use 而再次产生隐式依赖。
+// 兼容旧 MCP 宿主：未注入 CUA root 时按同级打包布局补一次，避免 skill 去 shell 里找路径。
+function isCuaPluginRoot(candidate: string): boolean {
+  return existsSync(join(candidate, "scripts", "computer-use-client.mjs"));
+}
+const cuaPluginRoot =
+  process.env.ZCODE_CUA_PLUGIN_ROOT ??
+  [
+    resolve(pluginRoot, "../zcode-cua-plugin"),
+    resolve(pluginRoot, "zcode-cua-plugin"),
+    resolve(process.cwd(), "packages/zcode-cua-plugin"),
+    // 插件缓存按 <plugins>/<plugin-id>/ 落盘，目录名不一定等于 zcode-cua-plugin；
+    // 扫同级目录找带 client 脚本的那一个，避免启用电脑控制后必须重启 node_repl 宿主。
+    ...(() => {
+      try {
+        return readdirSync(resolve(pluginRoot, "..")).map((name) =>
+          resolve(pluginRoot, "..", name),
+        );
+      } catch {
+        return [];
+      }
+    })(),
+  ].find(isCuaPluginRoot);
+if (!process.env.ZCODE_CUA_PLUGIN_ROOT && cuaPluginRoot) {
+  process.env.ZCODE_CUA_PLUGIN_ROOT = cuaPluginRoot;
+}
 const browserDocumentationRoot = resolve(pluginRoot, "docs");
-const cuaDocumentationRoot = resolve(
-  process.env.ZCODE_CUA_PLUGIN_ROOT ?? pluginRoot,
-  "docs",
-);
+const cuaDocumentationRoot = resolve(cuaPluginRoot ?? pluginRoot, "docs");
 const jsInputSchema = z
   .object({
     code: z.string(),

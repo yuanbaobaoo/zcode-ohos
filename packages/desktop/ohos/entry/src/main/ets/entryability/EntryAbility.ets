@@ -14,7 +14,7 @@ import fs from '@ohos.file.fs';
 import ConfigurationConstant from '@ohos.app.ability.ConfigurationConstant';
 
 import { WebAbility } from 'web_engine';
-import { ComputerControlService } from '../computerControl/ComputerControlService';
+import { ComputerControlService } from 'cua';
 
 const TAG: string = 'EntryAbility';
 
@@ -65,6 +65,7 @@ function applyWindowThemeFromBridge(context: Context): void {
 export default class EntryAbility extends WebAbility {
   private fullDiskRequestTimer: number = -1;
   private windowThemeWatcher: fs.Watcher | undefined = undefined;
+  private cuaStartWatcher: fs.Watcher | undefined = undefined;
   private atManager: abilityAccessCtrl.AtManager = abilityAccessCtrl.createAtManager();
   private fullDiskTokenId: number = -1;
   // undefined=尚未探测：首查也落盘（冷启动即写初始状态）。
@@ -78,8 +79,9 @@ export default class EntryAbility extends WebAbility {
     super.onCreate(want, launchParam);
     this.startWindowThemeWatcher();
     applyWindowThemeFromBridge(this.context);
-    // Computer Use 桥（spec 13）：token 签发与状态快照必须在 agent 首次调用前就绪。
-    ComputerControlService.getInstance().init(this.context);
+    // CUA 独立 Helper（spec 27）：桥/指针归 :cua 进程；主进程只负责启动和按需唤醒它。
+    this.startCuaHelper();
+    this.startCuaRequestWatcher();
     // 自检钩子（spec 15 M3 排查）：`aa start ... --ps zcode.selftest capture|launch:<bundle>`。
     // 无该参数时零副作用；有它时把"取屏 / 拉起"的每一步打到 hilog，供宿主侧免模型取证。
     this.runSelfTestIfRequested(want);
@@ -131,7 +133,59 @@ export default class EntryAbility extends WebAbility {
     hilog.warn(0x0000, TAG, 'unknown selftest kind: %{public}s', raw);
   }
 
+  private cuaStartRequestPath(): string {
+    return `${this.context.filesDir}/computer-control/start.request`;
+  }
+
+  private startCuaRequestWatcher(): void {
+    const dir = `${this.context.filesDir}/computer-control`;
+    try {
+      if (!fs.accessSync(dir)) {
+        fs.mkdirSync(dir, true);
+      }
+      this.cuaStartWatcher = fs.createWatcher(dir, 0x8, (): void => {
+        this.consumeCuaStartRequest();
+      });
+      this.cuaStartWatcher.start();
+      this.consumeCuaStartRequest();
+    } catch (err) {
+      hilog.warn(0x0000, TAG, 'watch CUA start request failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private consumeCuaStartRequest(): void {
+    const request = this.cuaStartRequestPath();
+    try {
+      if (!fs.accessSync(request)) {
+        return;
+      }
+      fs.unlinkSync(request);
+      hilog.info(0x0000, TAG, 'CUA start request consumed');
+      this.startCuaHelper();
+    } catch (err) {
+      hilog.warn(0x0000, TAG, 'consume CUA start request failed: %{public}s', JSON.stringify(err));
+    }
+  }
+
+  private startCuaHelper(): void {
+    const want: Want = {
+      bundleName: this.context.abilityInfo.bundleName,
+      abilityName: 'CuaHelperAbility',
+    };
+    this.context.startAbility(want).then((): void => {
+      hilog.info(0x0000, TAG, 'CuaHelperAbility start requested');
+    }).catch((err: BusinessError): void => {
+      hilog.error(0x0000, TAG, 'CuaHelperAbility start failed: %{public}s', JSON.stringify(err));
+    });
+  }
+
   async onDestroy(): Promise<void> {
+    try {
+      this.cuaStartWatcher?.stop();
+    } catch (err) {
+      // watcher 可能已停止
+    }
+    this.cuaStartWatcher = undefined;
     ComputerControlService.getInstance().dispose();
     this.stopWindowThemeWatcher();
     await this.cancelAppNotificationsOnQuit();

@@ -9,20 +9,28 @@ import { inputEventClient, Button, Axis, KeyCode } from '@kit.InputKit';
 import { screenshot, window } from '@kit.ArkUI';
 import { image } from '@kit.ImageKit';
 import { pasteboard } from '@kit.BasicServicesKit';
-import { abilityAccessCtrl, bundleManager, common, Permissions, Want } from '@kit.AbilityKit';
+import { abilityAccessCtrl, bundleManager, common, Permissions, StartOptions, Want } from '@kit.AbilityKit';
 import { BusinessError } from '@ohos.base';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 
 const TAG: string = 'ComputerControl';
+// 真屏指针空闲回收：CUA 会话异常结束时也不能把全局窗口永久留在桌面上。
+// 对齐上游 ghost cursor 的 20s activity lease。
+const CURSOR_IDLE_MS: number = 20 * 1000;
 const BRIDGE_DIR_NAME: string = 'computer-control';
 const TOKEN_FILENAME: string = 'token.json';
 const STATUS_FILENAME: string = 'status.json';
 const PERMISSION_REQUEST_FILENAME: string = 'permission.request';
 // 截屏产物目录（spec 15 M3）。
 const SHOTS_DIR_NAME: string = 'shots';
-const SCREENSHOT_JPEG_QUALITY: number = 80;
+// 真屏 3120x2080 在 q80 下单帧可达 500KB+，Node 桥/IPC 容易卡住；
+// 降到 60 保持可读性，同时让 Agent 连续观察稳定。
+const SCREENSHOT_JPEG_QUALITY: number = 60;
+// 上游虚拟屏预览用 1280×800；真屏 3120×2080 原图会把 Node/模型侧撑爆。
+// 截图缩到 1280 宽，坐标由 Node 侧按 display_width / width 反算。
+const SCREENSHOT_MAX_WIDTH: number = 1280;
 // 录屏（帧流，spec 15 M4）：CUSTOM_SCREEN_RECORDING 是 manual_settings+system_basic，
 // 三方无法弹窗授权；因此录屏用公开截屏 API 的连续帧实现，只依赖截屏权限。
 const RECORDINGS_DIR_NAME: string = 'recordings';
@@ -39,6 +47,8 @@ const CONTROL_DEVICE_PERMISSION: Permissions = 'ohos.permission.CONTROL_DEVICE';
 // 屏幕捕获（spec 15 M3）：AVScreenCapture 的自定义录制要求该 user_grant 权限；缺失时取帧
 // 调用永不返回（系统日志 Verify custom screen recording failed）。
 const SCREEN_CAPTURE_PERMISSION: Permissions = 'ohos.permission.CUSTOM_SCREEN_CAPTURE';
+// 虚拟屏预览悬浮窗（spec 25）：user_grant，运行期请求；拒绝只关预览，不阻塞输入/取帧。
+// 虚拟屏默认尺寸：1280x800 在 PC 上可容纳常规三栏应用，帧缓冲约 4MB。
 // 拉起应用时的默认 entry ability（鸿蒙应用约定；可用 launch 参数覆盖）。
 const DEFAULT_LAUNCH_ABILITY: string = 'EntryAbility';
 
@@ -109,12 +119,21 @@ interface RecordResult {
   durationMs: number;
 }
 
+interface CursorMark {
+  x: number;
+  y: number;
+  clicked: boolean;
+}
+
 interface ShotResult {
   path: string;
   bytes: number;
   width: number;
   height: number;
+  display_width?: number;
+  display_height?: number;
   provider: string;
+  cursor?: CursorMark;
 }
 
 interface WindowLayoutResult {
@@ -291,6 +310,17 @@ export class ComputerControlService {
   }
 
   private bridgeDir: string = '';
+  private cursorX: number = -1;
+  private cursorY: number = -1;
+  private cursorClicked: boolean = false;
+  private cursorWindow: window.Window | undefined;
+  private cursorWindowVisible: boolean = false;
+  private cursorIdleTimer: number = -1;
+  private lastShotWidth: number = 0;
+  private lastShotHeight: number = 0;
+  private lastDisplayWidth: number = 0;
+  private lastDisplayHeight: number = 0;
+
   private token: string = '';
   private pollTimer: number = -1;
   // 单飞行：50ms tick 会重叠，重入会让两条命令的按键事件交错（真机实证 4300001）。
@@ -322,8 +352,7 @@ export class ComputerControlService {
       // 启动即写一次聚合权限快照（key 用于首帧 UI 不出现"未知"态），但不触发任何授权弹窗。
       const initialPermissions = this.probePermissions();
       this.status.permissions = initialPermissions;
-      this.status.permission =
-        initialPermissions.controlDevice && initialPermissions.screenCapture ? 'granted' : 'needs-grant';
+      this.status.permission = this.allPermissionsGranted(initialPermissions) ? 'granted' : 'needs-grant';
       this.startPolling();
       this.startPermissionPoll();
       this.checkScreenCapturePermission();
@@ -338,6 +367,27 @@ export class ComputerControlService {
     } catch (err) {
       hilog.error(0x0000, TAG, 'init failed: %{public}s', JSON.stringify(err));
     }
+  }
+
+  // 上游 turn-ended 语义：stop 后 Helper 进程直接退出，而不是常驻后台。
+  private shutdownHelper(): Object {
+    const ctx = this.contextForPermission as common.UIAbilityContext | undefined;
+    this.dispose();
+    try {
+      this.unlinkQuietly(`${this.bridgeDir}/${TOKEN_FILENAME}`);
+      this.unlinkQuietly(`${this.bridgeDir}/${STATUS_FILENAME}`);
+    } catch (err) {
+      // 清理失败不影响退出
+    }
+    if (ctx !== undefined && typeof ctx.terminateSelf === 'function') {
+      setTimeout((): void => {
+        ctx.terminateSelf().catch((err: Error): void => {
+          hilog.warn(0x0000, TAG, 'terminate helper failed: %{public}s', err.message ?? String(err));
+        });
+      }, 100);
+    }
+    const result: ExecResult = { done: true };
+    return result;
   }
 
   dispose(): void {
@@ -444,13 +494,45 @@ export class ComputerControlService {
     if (command.type === 'launch') {
       return await this.launchApp(command.args);
     }
+    if (command.type === 'shutdown') {
+      return this.shutdownHelper();
+    }
     if (command.type !== 'exec') {
       throw fail(999999, `unknown command type: ${command.type ?? '(none)'}`);
     }
     const ops = (command.args?.['ops'] as Object[] | undefined) ?? [];
+    const displayId = this.targetDisplayId(command.args?.['displayId']);
+    const coordSpace = command.args?.['coordSpace'];
+    let shouldShutdown = false;
     for (const rawOp of ops) {
-      const op = rawOp as ControlOp;
-      await this.runOp(op);
+      let op = rawOp as ControlOp;
+      // 截图为 1280 宽时，模型坐标是图片坐标；注入前按最近一次截图比例还原到显示坐标。
+      if (coordSpace === 'image' && this.lastShotWidth > 0 && this.lastDisplayWidth > 0 &&
+        (typeof op.x === 'number' || typeof op.y === 'number')) {
+        const sx = this.lastDisplayWidth / this.lastShotWidth;
+        const sy = this.lastDisplayHeight / this.lastShotHeight;
+        op = {
+          op: op.op,
+          x: typeof op.x === 'number' ? Math.round(op.x * sx) : op.x,
+          y: typeof op.y === 'number' ? Math.round(op.y * sy) : op.y,
+          button: op.button,
+          axis: op.axis,
+          value: op.value,
+          key: op.key,
+          text: op.text,
+          ms: op.ms,
+        };
+      }
+      if (op.op === 'reset') {
+        shouldShutdown = true;
+      }
+      await this.runOp(op, displayId);
+    }
+    if (shouldShutdown) {
+      // stop/reset 的应答先落 ack，再退出 Helper；旧 Node runtime 没发 shutdown 也能收尾。
+      setTimeout((): void => {
+        this.shutdownHelper();
+      }, 100);
     }
     const result: ExecResult = { done: true };
     return result;
@@ -511,7 +593,7 @@ export class ComputerControlService {
   // 用 launcher want（action=home + entity.system.home）而不是只给 bundleName：后者缺
   // action/abilityName 会以 16000001「ability not found」失败；也不做 getBundleInfo 预检——
   // 跨应用查询 bundle 信息需要特权权限，预检会把存在的应用误判成"不存在"（真机实证）。
-  private async launchApp(args: Record<string, Object> | undefined): Promise<Object> {
+  private async launchApp(args: Record<string, Object> | undefined, displayId?: number): Promise<Object> {
     const bundleName = args?.['bundleName'];
     const target = typeof bundleName === 'string' ? bundleName.trim() : '';
     if (target.length === 0) {
@@ -529,21 +611,21 @@ export class ComputerControlService {
     // found）；launcher want（action=home + entity.system.home）能命中启动入口，且只在栈顶
     // 已存在时前置，不重启。显式 ability 仅作为调用方指定/回退路径。
     // 必须用 startAbility 而不是 startAbilityForResult —— 后者要等目标返回结果才 resolve。
-    hilog.info(0x0000, TAG, 'launch request: %{public}s ability=%{public}s',
-      target, ability ?? '(launcher)');
+    hilog.info(0x0000, TAG, 'launch request: %{public}s ability=%{public}s display=%{public}d',
+      target, ability ?? '(launcher)', displayId ?? -1);
     try {
       if (ability !== undefined) {
-        await (ctx as common.UIAbilityContext).startAbility({
+        await this.startAbilityOn(ctx, {
           bundleName: target,
           abilityName: ability,
-        });
+        }, displayId);
       } else {
         const want: Want = {
           bundleName: target,
           action: 'ohos.want.action.home',
           entities: ['entity.system.home'],
         };
-        await (ctx as common.UIAbilityContext).startAbility(want);
+        await this.startAbilityOn(ctx, want, displayId);
       }
       hilog.info(0x0000, TAG, 'launch dispatched: %{public}s', target);
     } catch (err) {
@@ -553,10 +635,10 @@ export class ComputerControlService {
       // launcher want 失败时再试一次显式入口：部分应用没有 entity.system.home 声明。
       if (ability === undefined) {
         try {
-          await (ctx as common.UIAbilityContext).startAbility({
+          await this.startAbilityOn(ctx, {
             bundleName: target,
             abilityName: DEFAULT_LAUNCH_ABILITY,
-          });
+          }, displayId);
           hilog.info(0x0000, TAG, 'launch dispatched via fallback ability: %{public}s', target);
           const fallbackAck: LaunchResult = {
             bundleName: target,
@@ -577,6 +659,119 @@ export class ComputerControlService {
       ack.ability = ability;
     }
     return ack;
+  }
+
+  // displayId 缺省时保持原路径（不传 StartOptions），避免真实屏拉起语义被改写。
+  private async startAbilityOn(ctx: common.Context, want: Want, displayId?: number): Promise<void> {
+    const uiCtx = ctx as common.UIAbilityContext;
+    if (displayId === undefined) {
+      await uiCtx.startAbility(want);
+      return;
+    }
+    // 虚拟屏默认用自由窗口拉起：让桌面/壁纸仍然可见，而不是整屏盖住。
+    // Stage 模型不支持 windowMode=102（FA 语义）；API 14+ 用 supportWindowModes 声明 FLOATING。
+    const options: StartOptions = {
+      displayId: displayId,
+      supportWindowModes: [bundleManager.SupportWindowMode.FLOATING],
+      // windowWidth/Height 单位是 vp；1280px 虚拟屏在 2x 密度下约 640vp，
+      // 900vp 会被系统夹到整屏，看起来仍是全屏。用 420x300vp 留出桌面。
+      windowLeft: 80,
+      windowTop: 80,
+      windowWidth: 420,
+      windowHeight: 300,
+    };
+    await uiCtx.startAbility(want, options);
+  }
+
+  // ————————————————————————— 虚拟屏（spec 25） —————————————————————————
+
+  private async ensureCursorWindow(): Promise<window.Window> {
+    if (this.cursorWindow !== undefined) {
+      return this.cursorWindow;
+    }
+    const ctx = this.contextForPermission;
+    if (ctx === undefined) {
+      throw fail(801, 'ability context unavailable');
+    }
+    const cursor = await window.createWindow({
+      name: 'zcode-agent-cursor',
+      windowType: window.WindowType.TYPE_FLOAT,
+      ctx: ctx,
+      displayId: 0,
+    });
+    await cursor.setUIContent('pages/CursorOverlay');
+    await cursor.resize(64, 64);
+    await cursor.setWindowFocusable(false);
+    await cursor.setWindowTouchable(false);
+    cursor.setWindowBackgroundColor('#00000000');
+    this.cursorWindow = cursor;
+    return cursor;
+  }
+
+  private async moveCursorWindow(x: number, y: number): Promise<void> {
+    const cursor = await this.ensureCursorWindow();
+    // 首次动作不能先跳到终点再 show；否则用户只看到“直接点击”。
+    const fromX = this.cursorX >= 0 ? this.cursorX : Math.max(0, x - 150);
+    const fromY = this.cursorY >= 0 ? this.cursorY : Math.max(0, y - 90);
+    // 热点在 42×42 图标内约 (18,10)，窗口坐标要减去热点。
+    await cursor.moveWindowTo(Math.round(fromX) - 18, Math.round(fromY) - 10);
+    if (!this.cursorWindowVisible) {
+      await cursor.show();
+      this.cursorWindowVisible = true;
+      await sleep(20);
+    }
+    const steps: number = 14;
+    const durationMs: number = 240;
+    for (let i = 1; i <= steps; i += 1) {
+      const t = i / steps;
+      const eased = 1 - Math.pow(1 - t, 3);
+      const cx = fromX + (x - fromX) * eased;
+      const cy = fromY + (y - fromY) * eased;
+      await cursor.moveWindowTo(Math.round(cx) - 18, Math.round(cy) - 10);
+      await sleep(Math.max(1, Math.round(durationMs / steps)));
+    }
+    this.cursorX = x;
+    this.cursorY = y;
+    this.touchCursorIdle();
+  }
+
+  private touchCursorIdle(): void {
+    if (this.cursorIdleTimer !== -1) {
+      clearTimeout(this.cursorIdleTimer);
+    }
+    this.cursorIdleTimer = setTimeout((): void => {
+      void this.hideCursorWindow();
+    }, CURSOR_IDLE_MS);
+  }
+
+  private async pulseCursorWindow(): Promise<void> {
+    this.touchCursorIdle();
+    AppStorage.setOrCreate<boolean>('agentCursorPulse', true);
+    setTimeout((): void => {
+      AppStorage.setOrCreate<boolean>('agentCursorPulse', false);
+    }, 160);
+  }
+
+  private async hideCursorWindow(): Promise<void> {
+    if (this.cursorIdleTimer !== -1) {
+      clearTimeout(this.cursorIdleTimer);
+      this.cursorIdleTimer = -1;
+    }
+    const cursor = this.cursorWindow;
+    this.cursorWindow = undefined;
+    this.cursorWindowVisible = false;
+    if (cursor !== undefined) {
+      try {
+        await cursor.destroyWindow();
+      } catch (err) {
+        // 窗口已销毁
+      }
+    }
+  }
+
+  // 输入/截图目标 display：虚拟屏已下线，只接受显式 displayId，默认真实屏。
+  private targetDisplayId(requested: Object | undefined): number {
+    return typeof requested === 'number' ? requested : 0;
   }
 
   // ————————————————————————— 自检（spec 15 M3） —————————————————————————
@@ -736,20 +931,104 @@ export class ComputerControlService {
 
   // 用鸿蒙公开截屏 API 抓整屏并编码 JPEG 落盘到桥目录；失败按 BusinessError 码回传。
   // 权限：ohos.permission.CUSTOM_SCREEN_CAPTURE（user_grant / normal，module.json5 已声明）。
+  // 真屏 CUA 没有系统指针：把最后一次 move/click 画进截图，至少让用户/模型看到落点。
+  // 这是截图内标记，不覆盖系统桌面；全局指针覆盖层需要 SYSTEM_FLOAT_WINDOW（当前 ACL 不可用）。
+  private async drawCursorMarker(pixelMap: image.PixelMap): Promise<image.PixelMap> {
+    if (this.cursorX < 0 || this.cursorY < 0) {
+      return pixelMap;
+    }
+    hilog.info(0x0000, TAG, 'draw cursor marker at %{public}d,%{public}d', this.cursorX, this.cursorY);
+    const info = await pixelMap.getImageInfo();
+    const width = info.size.width;
+    const height = info.size.height;
+    const sourceStride = info.stride > 0 ? info.stride : width * 4;
+    const buffer = new ArrayBuffer(sourceStride * height);
+    await pixelMap.readPixelsToBuffer(buffer);
+    const source = new Uint8Array(buffer);
+    // readPixelsToBuffer 保留 rowStride；先按 stride 重排成紧密 RGBA/BGRA 再画。
+    const packed = new Uint8Array(width * 4 * height);
+    for (let row = 0; row < height; row += 1) {
+      const from = row * sourceStride;
+      packed.set(source.subarray(from, from + width * 4), row * width * 4);
+    }
+    const bytes = packed;
+    const cx = Math.round(this.cursorX);
+    const cy = Math.round(this.cursorY);
+    const radius: number = this.cursorClicked ? 14 : 10;
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const distance = dx * dx + dy * dy;
+        if (distance > radius * radius) {
+          continue;
+        }
+        // 圆环 + 中心点：白色环，红色中心（BGRA 字节序）。
+        const inner = (radius - 3) * (radius - 3);
+        const isRing = distance >= inner;
+        if (!isRing && distance > 4) {
+          continue;
+        }
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x < 0 || y < 0 || x >= width || y >= height) {
+          continue;
+        }
+        const index = (y * width + x) * 4;
+        if (isRing) {
+          bytes[index] = 255;
+          bytes[index + 1] = 255;
+          bytes[index + 2] = 255;
+        } else {
+          bytes[index] = 40;
+          bytes[index + 1] = 40;
+          bytes[index + 2] = 255;
+        }
+        bytes[index + 3] = 255;
+      }
+    }
+    // 原始 screenshot PixelMap 是只读的；复制成可编辑 PixelMap 再画标记。
+    return await image.createPixelMap(packed.buffer as ArrayBuffer, {
+      size: { width: width, height: height },
+      srcPixelFormat: image.PixelMapFormat.RGBA_8888,
+      pixelFormat: image.PixelMapFormat.RGBA_8888,
+      editable: true,
+    });
+  }
+
   private async captureScreen(args: Record<string, Object> | undefined): Promise<Object> {
     const displayArg = args?.['displayId'];
+    const displayId = typeof displayArg === 'number' ? displayArg : 0;
     const option: screenshot.CaptureOption = {
-      displayId: typeof displayArg === 'number' ? displayArg : 0,
+      displayId: displayId,
     };
     let pixelMap: image.PixelMap | undefined;
     try {
       pixelMap = await screenshot.capture(option);
+      const withMarker = await this.drawCursorMarker(pixelMap);
+      if (withMarker !== pixelMap) {
+        try {
+          await pixelMap.release();
+        } catch (err) {
+          // 释放失败不影响已生成的副本
+        }
+        pixelMap = withMarker;
+      }
+      const sourceInfo = await pixelMap.getImageInfo();
+      const displayWidth = sourceInfo.size.width;
+      const displayHeight = sourceInfo.size.height;
+      if (displayWidth > SCREENSHOT_MAX_WIDTH) {
+        const shotScale = SCREENSHOT_MAX_WIDTH / displayWidth;
+        await pixelMap.scale(shotScale, shotScale);
+      }
       const packer: image.ImagePacker = image.createImagePacker();
       const buffer: ArrayBuffer = await packer.packing(pixelMap, {
         format: 'image/jpeg',
         quality: SCREENSHOT_JPEG_QUALITY,
       });
       const info = await pixelMap.getImageInfo();
+      this.lastShotWidth = info.size.width;
+      this.lastShotHeight = info.size.height;
+      this.lastDisplayWidth = displayWidth;
+      this.lastDisplayHeight = displayHeight;
       const shotsDir = `${this.bridgeDir}/${SHOTS_DIR_NAME}`;
       try {
         fs.mkdirSync(shotsDir, true);
@@ -768,8 +1047,13 @@ export class ComputerControlService {
         bytes: buffer.byteLength,
         width: info.size.width,
         height: info.size.height,
+        display_width: displayWidth,
+        display_height: displayHeight,
         provider: 'arkts-screenshot',
       };
+      if (this.cursorX >= 0) {
+        result.cursor = { x: this.cursorX, y: this.cursorY, clicked: this.cursorClicked };
+      }
       hilog.info(0x0000, TAG, 'screenshot ok: %{public}dx%{public}d %{public}d bytes',
         result.width, result.height, result.bytes);
       return result;
@@ -843,13 +1127,26 @@ export class ComputerControlService {
     }
   }
 
-  private async runOp(op: ControlOp): Promise<void> {
+  private async runOp(op: ControlOp, displayId: number): Promise<void> {
     switch (op.op) {
-      case 'move':
+      case 'move': {
         await this.ensureControllers();
-        await this.mouse!.moveTo(0, op.x ?? 0, op.y ?? 0);
+        const x = op.x ?? 0;
+        const y = op.y ?? 0;
+        await this.mouse!.moveTo(displayId, x, y);
+        this.cursorX = x;
+        this.cursorY = y;
+        this.cursorClicked = false;
+        if (displayId === 0) {
+          await this.moveCursorWindow(x, y);
+        }
         break;
+      }
       case 'button_down':
+        this.cursorClicked = true;
+        if (displayId === 0) {
+          await this.pulseCursorWindow();
+        }
         await this.ensureControllers();
         await this.mouse!.pressButton(buttonOf(op.button ?? 0));
         break;
@@ -906,6 +1203,7 @@ export class ComputerControlService {
         await sleep(Math.min(op.ms ?? 0, 10_000));
         break;
       case 'reset':
+        await this.hideCursorWindow();
         break;
       default:
         throw fail(999999, `unknown op: ${op.op ?? '(none)'}`);
@@ -973,8 +1271,10 @@ export class ComputerControlService {
     // （真机实证 2026-11-16，spec 13）。只缺辅助操作时才走它的专用设置页。
     // probePermissions 返回的是「已授予」；缺截屏时应用信息页才有开关。
     const granted = this.probePermissions();
-    hilog.info(0x0000, TAG, 'permission panel: control=%{public}s capture=%{public}s',
+    hilog.info(0x0000, TAG,
+      'permission panel: control=%{public}s capture=%{public}s',
       `${granted.controlDevice}`, `${granted.screenCapture}`);
+    // 截屏开关在应用信息页；只缺辅助操作时才走专用设置页。
     if (!granted.screenCapture) {
       this.openAppSettingsPage('screen capture permission');
       return;
@@ -1016,11 +1316,12 @@ export class ComputerControlService {
     if (unchanged) {
       return;
     }
-    const allGranted = next.controlDevice && next.screenCapture;
+    const allGranted = this.allPermissionsGranted(next);
     this.status.permissions = next;
     this.status.permission = allGranted ? 'granted' : 'needs-grant';
     this.flushStatus();
-    hilog.info(0x0000, TAG, 'permissions refreshed: control=%{public}s capture=%{public}s',
+    hilog.info(0x0000, TAG,
+      'permissions refreshed: control=%{public}s capture=%{public}s',
       `${next.controlDevice}`, `${next.screenCapture}`);
     if (allGranted) {
       this.warmUpControllers();
@@ -1049,6 +1350,10 @@ export class ComputerControlService {
 
   // 一次读取两个权限（辅助操作 / 截屏），供聚合门禁与 UI 提示共用。
   // 任何一次查询失败都按未授予处理（fail-closed），避免门禁被异常状态绕过。
+  private allPermissionsGranted(permissions: ControlPermissions): boolean {
+    return permissions.controlDevice && permissions.screenCapture;
+  }
+
   private probePermissions(): ControlPermissions {
     const denied: ControlPermissions = {
       controlDevice: false, screenCapture: false,

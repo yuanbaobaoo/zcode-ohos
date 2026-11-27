@@ -73,10 +73,15 @@ describe("isOhosComputerControlPermissionGranted", () => {
   });
 });
 
-describe("OHOS 聚合门禁（辅助操作 + 截屏）", () => {
-  const all = { controlDevice: true, screenCapture: true };
+describe("OHOS 聚合门禁（辅助操作 + 截屏 + 虚拟屏 + 悬浮窗）", () => {
+  const all = {
+    controlDevice: true,
+    screenCapture: true,
+    virtualScreen: true,
+    floatView: true,
+  };
 
-  it("三者全部授予才放行", () => {
+  it("四者全部授予才放行", () => {
     expect(
       isOhosComputerControlPermissionGranted({ supported: true, granted: true, permissions: all }),
     ).toBe(true);
@@ -84,7 +89,7 @@ describe("OHOS 聚合门禁（辅助操作 + 截屏）", () => {
       isOhosComputerControlPermissionGranted({
         supported: true,
         granted: true,
-        permissions: { ...all, screenCapture: false },
+        permissions: { ...all, floatView: false },
       }),
     ).toBe(false);
   });
@@ -94,9 +99,9 @@ describe("OHOS 聚合门禁（辅助操作 + 截屏）", () => {
       listMissingOhosPermissions({
         supported: true,
         granted: false,
-        permissions: { controlDevice: true, screenCapture: false },
+        permissions: { ...all, virtualScreen: false, floatView: false },
       }),
-    ).toEqual(["screenCapture"]);
+    ).toEqual(["virtualScreen", "floatView"]);
     expect(
       listMissingOhosPermissions({ supported: true, granted: true, permissions: all }),
     ).toEqual([]);
@@ -107,17 +112,24 @@ describe("OHOS 聚合门禁（辅助操作 + 截屏）", () => {
     expect(listMissingOhosPermissions({ supported: true, granted: false })).toEqual([
       "controlDevice",
       "screenCapture",
+      "virtualScreen",
+      "floatView",
     ]);
   });
 });
 
 describe("shouldDisableOhosCua（权限丢失回收）", () => {
-  const granted = { controlDevice: true, screenCapture: true };
+  const granted = {
+    controlDevice: true,
+    screenCapture: true,
+    virtualScreen: true,
+    floatView: true,
+  };
 
-  it("三缺一且插件启用时回收", () => {
+  it("四缺一且插件启用时回收", () => {
     expect(
       shouldDisableOhosCua({
-        status: { supported: true, granted: false, permissions: { ...granted, screenCapture: false } },
+        status: { supported: true, granted: false, permissions: { ...granted, floatView: false } },
         pluginEnabled: true,
         toggling: false,
       }),

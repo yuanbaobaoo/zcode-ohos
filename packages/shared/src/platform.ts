@@ -822,13 +822,16 @@ export interface OhosFullDiskAccessStatus {
  * supported=false 表示当前平台没有这个概念（非 Desktop-OHOS），UI 不做门控。
  */
 /**
- * 「电脑控制」聚合门禁的两个系统权限（spec 13/15）：
- * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）。
+ * 「电脑控制」聚合门禁的四个系统权限（spec 13/15/25）：
+ * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）、
+ * 虚拟屏幕（ACCESS_VIRTUAL_SCREEN）、悬浮窗（FLOAT_VIEW）。
  * 录屏走截屏 API 的连续帧，不再需要 CUSTOM_SCREEN_RECORDING（2026-11-05）。
  */
 export interface OhosComputerControlPermissions {
   controlDevice: boolean;
   screenCapture: boolean;
+  virtualScreen: boolean;
+  floatView: boolean;
 }
 
 export interface OhosComputerControlStatus {

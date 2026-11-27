@@ -27,25 +27,32 @@ describe("parseOhosComputerControlPermission", () => {
   });
 });
 
-// 聚合门禁（spec 15）：granted 恒等于两权限全部授予，旧版只有 permission 字段时退化兼容。
+// 聚合门禁（spec 13/15/25）：granted 恒等于四权限全部授予，旧版只有 permission 字段时退化兼容。
 describe("parseOhosComputerControlStatus", () => {
-  it("两权限全部授予才 granted", () => {
+  it("四权限全部授予才 granted", () => {
     const all = parseOhosComputerControlStatus(
-      '{"permission":"granted","permissions":{"controlDevice":true,"screenCapture":true}}',
+      '{"permission":"granted","permissions":{"controlDevice":true,"screenCapture":true,"virtualScreen":true,"floatView":true}}',
     );
     expect(all).toEqual({
       supported: true,
       granted: true,
-      permissions: { controlDevice: true, screenCapture: true },
+      permissions: {
+        controlDevice: true,
+        screenCapture: true,
+        virtualScreen: true,
+        floatView: true,
+      },
     });
 
     const partial = parseOhosComputerControlStatus(
-      '{"permission":"needs-grant","permissions":{"controlDevice":true,"screenCapture":false}}',
+      '{"permission":"needs-grant","permissions":{"controlDevice":true,"screenCapture":true,"virtualScreen":true,"floatView":false}}',
     );
     expect(partial?.granted).toBe(false);
     expect(partial?.permissions).toEqual({
       controlDevice: true,
-      screenCapture: false,
+      screenCapture: true,
+      virtualScreen: true,
+      floatView: false,
     });
   });
 

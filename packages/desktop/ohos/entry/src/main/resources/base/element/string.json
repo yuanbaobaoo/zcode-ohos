@@ -85,6 +85,10 @@
       "value": "Capture the screen for Computer Use (screenshots)"
     },
     {
+      "name": "system_float_window",
+      "value": "Agent cursor overlay"
+    },
+    {
       "name": "microphone_reason",
       "value": "Record your voice for composer voice input"
     }

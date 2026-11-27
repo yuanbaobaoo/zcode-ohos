@@ -115,7 +115,12 @@ describe("useOhosCuaPermissionReconcile", () => {
     h.status = {
       supported: true,
       granted: false,
-      permissions: { controlDevice: true, screenCapture: false },
+      permissions: {
+        controlDevice: true,
+        screenCapture: true,
+        virtualScreen: true,
+        floatView: false,
+      },
     };
     await render();
     expect(h.setEnabledCalls).toEqual([
@@ -128,7 +133,12 @@ describe("useOhosCuaPermissionReconcile", () => {
     h.status = {
       supported: true,
       granted: true,
-      permissions: { controlDevice: true, screenCapture: true },
+      permissions: {
+        controlDevice: true,
+        screenCapture: true,
+        virtualScreen: true,
+        floatView: true,
+      },
     };
     await render();
     expect(h.setEnabledCalls).toEqual([]);
@@ -139,7 +149,16 @@ describe("useOhosCuaPermissionReconcile", () => {
     usePluginManagementStore.setState({
       plugins: [{ id: ZCODE_CUA_OFFICIAL_PLUGIN_ID, enabled: false }],
     });
-    h.status = { supported: true, granted: false, permissions: { controlDevice: false, screenCapture: false } };
+    h.status = {
+      supported: true,
+      granted: false,
+      permissions: {
+        controlDevice: false,
+        screenCapture: false,
+        virtualScreen: false,
+        floatView: false,
+      },
+    };
     await render();
     expect(h.setEnabledCalls).toEqual([]);
 

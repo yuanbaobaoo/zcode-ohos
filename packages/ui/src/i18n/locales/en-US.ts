@@ -8987,13 +8987,15 @@ const enUS: Record<string, string> = {
     "Turning this on enables Computer Use — its MCP server and skills.",
   "settings.computerUse.ohosPermission.controlDevice": "Assistive Control",
   "settings.computerUse.ohosPermission.screenCapture": "Screen capture",
+  "settings.computerUse.ohosPermission.virtualScreen": "Virtual screen",
+  "settings.computerUse.ohosPermission.floatView": "Floating window",
   "settings.computerUse.permissionRevokedToast":
-    "Computer Use was turned off because system permissions (Assistive Control / Screen capture) are missing. Re-authorize, then enable it again.",
+    "Computer Use was turned off because system permissions (Assistive Control / Screen capture / Virtual screen / Floating window) are missing. Re-authorize, then enable it again.",
   "settings.computerUse.ohosPermission.hint":
-    'Turn on "Assistive Control" and "Screen capture" in system settings (Apps → ZCode) first.',
+    'Turn on "Assistive Control", "Screen capture", "Virtual screen" and "Floating window" in system settings (Apps → ZCode) first.',
   "settings.computerUse.ohosPermission.dialogTitle": "Permissions required for Computer Use",
   "settings.computerUse.ohosPermission.dialogDescription":
-    'Computer Use requires three system permissions: "Assistive Control", "Screen capture" and "Screen sharing". Click "Enable" to open system settings: Apps → ZCode. The toggle unlocks automatically once all three are granted.',
+    'Computer Use requires four system permissions: "Assistive Control", "Screen capture", "Virtual screen" and "Floating window". Click "Enable" to open system settings: Apps → ZCode. The toggle unlocks automatically once all four are granted.',
   "settings.computerUse.ohosPermission.dialogAction": "Enable",
   "settings.computerUse.composerEntry.label": "Show Computer Use button in the composer",
   "settings.computerUse.composerEntry.description": "When off, the composer button is hidden.",

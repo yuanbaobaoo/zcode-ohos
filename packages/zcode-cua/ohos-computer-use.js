@@ -25,6 +25,29 @@ const WHEEL_NOTCHES_PER_PAGE = 3;
 
 // 截图通道的会话级状态缓存：request_access 报告用。
 const captureState = { last: undefined };
+// 真屏截图可能被 ArkTS 缩到 1280 宽；模型坐标基于图片，注入前要乘回显示坐标。
+const shotCoordinateScale = { x: 1, y: 1 };
+
+function updateShotCoordinateScale(shot) {
+  const width = Number(shot?.width);
+  const height = Number(shot?.height);
+  const displayWidth = Number(shot?.display_width);
+  const displayHeight = Number(shot?.display_height);
+  if (width > 0 && height > 0 && displayWidth > 0 && displayHeight > 0) {
+    shotCoordinateScale.x = displayWidth / width;
+    shotCoordinateScale.y = displayHeight / height;
+  } else {
+    shotCoordinateScale.x = 1;
+    shotCoordinateScale.y = 1;
+  }
+}
+
+function scalePoint(point) {
+  return {
+    x: Math.round(point.x * shotCoordinateScale.x),
+    y: Math.round(point.y * shotCoordinateScale.y),
+  };
+}
 
 // 公开 SDK 没有 bundle 枚举 API（getAllBundleInfo 不存在，queryAbilityInfo 需系统权限）。
 // 这里列出真机已确认的启动入口，仅作为“可拉起候选”，不冒充完整应用列表。
@@ -92,15 +115,38 @@ class BridgeCommandError extends Error {
   }
 }
 
+async function ensureBridgeToken(bridgeDir, timeoutMs, allowStart = true) {
+  let token = readJsonFile(join(bridgeDir, TOKEN_FILE))?.token;
+  if (typeof token === "string" && token.length > 0) {
+    return token;
+  }
+  if (allowStart) {
+    // Helper 在 stop 后退出；主进程 watcher 会消费 start.request 并重新拉起 :cua。
+    // 所有工具入口都要先走这里，request_access 不能只读 status 就判死。
+    try {
+      mkdirSync(bridgeDir, { recursive: true });
+      writeFileSync(join(bridgeDir, "start.request"), `${Date.now()}\n`, "utf8");
+    } catch {
+      // 目录不可写时下沉到统一错误
+    }
+    const deadline = Date.now() + Math.min(timeoutMs, 4000);
+    while (Date.now() < deadline) {
+      await sleep(50);
+      token = readJsonFile(join(bridgeDir, TOKEN_FILE))?.token;
+      if (typeof token === "string" && token.length > 0) {
+        return token;
+      }
+    }
+  }
+  throw new BridgeCommandError(
+    "Computer Use bridge is unavailable: ArkTS service did not start",
+    "helper_unavailable",
+  );
+}
+
 async function callBridge(bridgeDir, type, args = {}, options = {}) {
   const timeoutMs = options.timeoutMs ?? DEFAULT_BRIDGE_TIMEOUT_MS;
-  const token = readJsonFile(join(bridgeDir, TOKEN_FILE))?.token;
-  if (typeof token !== "string" || token.length === 0) {
-    throw new BridgeCommandError(
-      "Computer Use bridge is unavailable: ArkTS service did not start",
-      "helper_unavailable",
-    );
-  }
+  const token = await ensureBridgeToken(bridgeDir, timeoutMs, type !== "shutdown");
   const id = `${Date.now().toString(36)}-${randomUUID().slice(0, 8)}`;
   const cmdPath = join(bridgeDir, `${CMD_PREFIX}${id}.json`);
   const ackPath = join(bridgeDir, `${ACK_PREFIX}${id}.json`);
@@ -136,9 +182,9 @@ async function callBridge(bridgeDir, type, args = {}, options = {}) {
 // 历史上的 native desktopCapturer / hdcd 回退已删除 —— 本厂商端口 AVScreenCapture 被系统拒绝，
 // hdcd 又要求开发者模式，两者都不是产品路径（真机实证，见 specs/ohos-port/13）。
 // 失败时如实报 unavailable，由设置页引导用户授权。
-async function captureScreenshot(bridgeDir, timeoutMs) {
+async function captureScreenshot(bridgeDir, timeoutMs, displayId = 0) {
   try {
-    const shot = await callBridge(bridgeDir, "screenshot", { displayId: 0 }, { timeoutMs });
+    const shot = await callBridge(bridgeDir, "screenshot", { displayId }, { timeoutMs });
     const path = typeof shot?.path === "string" ? shot.path : undefined;
     if (!path) {
       throw new BridgeCommandError("screenshot: bridge returned no path", "helper_unavailable");
@@ -147,15 +193,19 @@ async function captureScreenshot(bridgeDir, timeoutMs) {
     if (bytes === 0) {
       throw new BridgeCommandError("screenshot produced an empty file", "helper_unavailable");
     }
-    return {
+    const result = {
       id: `arkts-${Date.now()}`,
       ok: true,
       path,
       bytes,
       width: typeof shot?.width === "number" ? shot.width : undefined,
       height: typeof shot?.height === "number" ? shot.height : undefined,
+      display_width: typeof shot?.display_width === "number" ? shot.display_width : undefined,
+      display_height: typeof shot?.display_height === "number" ? shot.display_height : undefined,
       provider: "arkts-screenshot",
     };
+    updateShotCoordinateScale(result);
+    return result;
   } catch (error) {
     throw error;
   }
@@ -472,7 +522,15 @@ async function launchApp(bridgeDir, timeoutMs, appRef) {
   return await callBridge(bridgeDir, "launch", { bundleName: appRef.bundle_id }, { timeoutMs });
 }
 
+// 输入只指向真实桌面（display 0）；虚拟屏已下线。
+function execOps(bridgeDir, ops, timeoutMs, coordSpace) {
+  const args = { ops, ...(coordSpace ? { coordSpace } : {}) };
+  return callBridge(bridgeDir, "exec", args, { timeoutMs });
+}
+
 async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
+  // 任何工具调用前先确保 Helper 在跑；stop 之后下一次调用会自动拉起 :cua。
+  await ensureBridgeToken(bridgeDir, timeoutMs, toolName !== "stop_computer_control");
   switch (toolName) {
     case "request_access": {
       const status = readJsonFile(join(bridgeDir, STATUS_FILE)) ?? {};
@@ -503,6 +561,11 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
     }
     case "stop_computer_control": {
       await callBridge(bridgeDir, "exec", { ops: [{ op: "reset" }] }, { timeoutMs });
+      try {
+        await callBridge(bridgeDir, "shutdown", {}, { timeoutMs });
+      } catch {
+        // Helper 可能已被系统回收
+      }
       return okResult({ stopped: true });
     }
     case "list_apps": {
@@ -557,7 +620,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       let app = pseudoApp();
       let launched;
       if (appRef && appRef.bundle_id !== "ohos.desktop") {
-        // 拉起失败要把原因交给模型（通常是 bundle 名不对），不能静默截图了事。
+        // 真屏模式（spec 26）：直接在 display 0 拉起；虚拟屏已下线。
         launched = await launchApp(bridgeDir, timeoutMs, appRef);
         app = {
           name: appRef.name ?? appRef.bundle_id,
@@ -565,7 +628,6 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
           running: true,
           display_id: 0,
         };
-        // 冷启动需要一点时间把窗口画出来；截图前留一个短稳定窗（不是超时兜底）。
         await sleep(400);
       }
       let layout;
@@ -582,8 +644,6 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         app,
         state_id: `ohos-desktop-${Date.now()}`,
         ...(launched ? { launched } : {}),
-        // SDK 的 getApp()/appStateOf 要求 elements 数组与 window 对象；视觉模式给空元素，
-        // window 用目标窗口矩形（没有身份，window_id 固定 1）。
         elements: [],
         window: target
           ? {
@@ -592,7 +652,12 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
               bounds: `[${target.left}, ${target.top}, ${target.width}, ${target.height}]`,
               display_id: 0,
             }
-          : { window_id: 0, title: "full display", bounds: "full-display", display_id: 0 },
+          : {
+              window_id: 0,
+              title: "full display",
+              bounds: "full-display",
+              display_id: 0,
+            },
         tree: visualMode,
         text: visualMode,
         display: { display_id: 0 },
@@ -600,12 +665,11 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         target_window_rect: target,
         own_window_rect: layout?.ownWindowRect ?? null,
         coordinate_space: "display",
-        note:
-          "coordinates are full-display pixels; target_window_rect is a diagnostic hint, do not subtract it",
+        note: "coordinates are full-display pixels; target_window_rect is a diagnostic hint, do not subtract it",
       };
       if (!includeScreenshot) return okResult(payload);
       try {
-        const shotRes = await captureScreenshot(bridgeDir, timeoutMs);
+        const shotRes = await captureScreenshot(bridgeDir, timeoutMs, 0);
         const shot = readShotBase64(shotRes);
         captureState.last = "ready";
         return {
@@ -627,9 +691,11 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
                   width: shotRes.width,
                   height: shotRes.height,
                 },
+                coordinate_scale: { x: shotCoordinateScale.x, y: shotCoordinateScale.y },
                 screenshot_hint:
-                  "image is JPEG; image pixels equal display pixels (scale 1); " +
-                  "use capture.width/height instead of parsing image headers",
+                  "image may be downscaled to 1280 wide; coordinates you read from the image " +
+                  "are mapped back to display pixels by the runtime; use capture.width/height " +
+                  "instead of parsing image headers",
               }),
             },
             { type: "image", data: shot.base64, mimeType: "image/jpeg" },
@@ -666,7 +732,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         ops.push({ op: "button_up", button });
       }
       for (const key of mods.reverse()) ops.push({ op: "key_up", key });
-      await callBridge(bridgeDir, "exec", { ops }, { timeoutMs });
+      await execOps(bridgeDir, ops, timeoutMs, "image");
       return okResult({ action_sent: true });
     }
     case "left_click_drag": {
@@ -677,7 +743,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       for (const key of mods) ops.push({ op: "key_down", key });
       ops.push({ op: "button_down", button: 0 }, { op: "move", x: to.x, y: to.y }, { op: "button_up", button: 0 });
       for (const key of mods.reverse()) ops.push({ op: "key_up", key });
-      await callBridge(bridgeDir, "exec", { ops }, { timeoutMs });
+      await execOps(bridgeDir, ops, timeoutMs, "image");
       return okResult({ action_sent: true });
     }
     case "scroll": {
@@ -687,7 +753,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         throw invalidRequest(`unsupported scroll_direction: ${direction}`);
       }
       const ops = [{ op: "move", x, y }, ...wheelOps(direction, args.scroll_amount)];
-      await callBridge(bridgeDir, "exec", { ops }, { timeoutMs });
+      await execOps(bridgeDir, ops, timeoutMs, "image");
       return okResult({ action_sent: true });
     }
     case "type": {
@@ -700,7 +766,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       // 默认走剪贴板：KeyCode 注入必被输入法截获（真机：地址栏只剩 wwwbai）。
       // 显式 strategy:"event" 才逐字符发键，且只支持 US 布局 ASCII。
       if (args.strategy !== "event") {
-        await callBridge(bridgeDir, "exec", { ops: [{ op: "paste", text }] }, { timeoutMs });
+        await execOps(bridgeDir, [{ op: "paste", text }], timeoutMs);
         return okResult({
           action_sent: true,
           method: "paste",
@@ -717,7 +783,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       }
       const ops = [];
       for (const char of text) ops.push(...charToKeyOps(char));
-      await callBridge(bridgeDir, "exec", { ops }, { timeoutMs });
+      await execOps(bridgeDir, ops, timeoutMs);
       return okResult({ action_sent: true, method: "event" });
     }
     case "paste": {
@@ -727,7 +793,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
       }
       // 剪贴板会被覆盖：工具描述已明示（spec 13 D6）。ArkTS 侧优先发 KEYCODE_PASTE，
       // 失败才退回 Ctrl+V（IME 可能吞组合键）；结果仍带核查指引。
-      await callBridge(bridgeDir, "exec", { ops: [{ op: "paste", text }] }, { timeoutMs });
+      await execOps(bridgeDir, [{ op: "paste", text }], timeoutMs);
       return okResult({
         action_sent: true,
         verify_hint:
@@ -748,7 +814,7 @@ async function executeTool(bridgeDir, timeoutMs, toolName, args = {}) {
         if (holdMs > 0) ops.push({ op: "sleep", ms: Math.trunc(holdMs) });
         for (const key of [...names].reverse()) ops.push({ op: "key_up", key });
       }
-      await callBridge(bridgeDir, "exec", { ops }, { timeoutMs });
+      await execOps(bridgeDir, ops, timeoutMs);
       return okResult({ action_sent: true });
     }
     case "perform_action":
@@ -794,7 +860,17 @@ export function createOhosComputerUseRuntime(options = {}) {
         });
       }
     },
-    async closeSession() {},
-    async dispose() {},
+    async closeSession() {
+      // 会话结束回收真屏指针，行为对齐上游 Helper 的 turn-end hide。
+      try {
+        await callBridge(bridgeDir, "exec", { ops: [{ op: "reset" }] }, { timeoutMs: bridgeTimeoutMs });
+        await callBridge(bridgeDir, "shutdown", {}, { timeoutMs: bridgeTimeoutMs });
+      } catch (error) {
+        // 输入服务可能已退出
+      }
+    },
+    async dispose() {
+      await this.closeSession();
+    },
   };
 }

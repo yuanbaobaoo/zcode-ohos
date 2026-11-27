@@ -1264,6 +1264,14 @@ export class ZCodeAgentProcessManager {
       [ZCODE_RUNTIME_ENV_KEY]: runtimeEnv,
       ...spawnEnv,
       ...effectiveCommand.env,
+      // OHOS：Agent Bash 的 SHELL 指向 broker wrapper（zsh -ilc）；Host 自身 SHELL 不变。
+      // 放在 spawnEnv/effectiveCommand.env 之后，避免用户 shell 环境或命令配置覆盖。
+      ...(process.env.ZCODE_OHOS_AGENT_SHELL
+        ? {
+            SHELL: process.env.ZCODE_OHOS_AGENT_SHELL,
+            ZCODE_OHOS_AGENT_SHELL: process.env.ZCODE_OHOS_AGENT_SHELL,
+          }
+        : {}),
       // 管理入口由执行端 Host 决定，不能继承 shell 或部署命令中的桌面提示到远端。
       [ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV]: spawnEnv[ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV],
       ...(spawnEnv[ZCODE_PREINSTALLED_TOOLS_AVAILABLE_ENV] ? { PATH: spawnEnv.PATH } : {}),

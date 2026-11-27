@@ -5,7 +5,11 @@ import { ingestToolExecResource } from "./desktopResourceTelemetry.js";
 import { bindAppControlNavigationHost } from "#src/app-control-navigation/main.js";
 import { ingestMcpResourceSamples } from "./processResourceMcpTelemetrySource.js";
 /* eslint-disable max-lines -- host process 统一处理 main↔host 生命周期、日志、ZCode Agent，拆分前先保持跨进程消息收口。 */
-import { attachTerminalPtyRelay, shouldAttachTerminalPtyRelay } from "./desktopTerminalPtyRelay.js";
+import {
+  attachOhosTerminalBroker,
+  prepareOhosAgentShell,
+  shouldAttachOhosTerminalBroker,
+} from "./desktopOhosTerminalBroker.js";
 import {
   type HostAgentProcessErrorResponse,
   type HostAgentProcessExceptionResponse,
@@ -284,11 +288,16 @@ export function spawnHostProcess(
     ...(RUNTIME_ZCODE_DEBUG ? [`--inspect-brk=${RUNTIME_ZCODE_DEBUG}`] : []),
     "--no-warnings",
   ];
+  // OHOS：Agent Bash 的 SHELL 指向 broker wrapper；必须在 Host env 绑定前准备。
+  prepareOhosAgentShell();
   const child = electronUtilityProcess.fork(hostModulePath, [], {
     serviceName: formatZCodeHostProcessName(label),
     execArgv,
     env: {
       ...buildHostProcessEnv(dependencies.hostProcessLocalEnv),
+      ...(process.env.ZCODE_OHOS_AGENT_SHELL
+        ? { ZCODE_OHOS_AGENT_SHELL: process.env.ZCODE_OHOS_AGENT_SHELL }
+        : {}),
       ...buildHostE2ECoverageEnv(),
       ZCODE_PROCESS_LABEL: label,
       // macOS-only: the Computer Use Helper launcher runs inside this forked host utilityProcess, whose
@@ -740,17 +749,18 @@ export function spawnHostProcess(
     child.postMessage(hostInitMessage);
   } else {
     const { port1, port2 } = new MessageChannelMain();
-    // OHOS：utility 进程禁止 fork（forkpty 被沙箱拒绝），终端 pty 由 Main 创建
-    // 并经专用端口中继；随 init 消息多转移一个 port，Host 侧按 e.ports[1] 取用。
+    // OHOS：utility 进程禁止 fork 且看不到 /usr/bin；Main 只启动 CLT Node broker（broker
+    // 持有 zsh），Host 经专用 MessagePort 与 broker 通信，Host 仍是终端服务所有者。
     let transferPorts: MessagePortMain[] = [port2];
     let initMessageWithPty = hostInitMessage;
-    if (shouldAttachTerminalPtyRelay()) {
-      const { port1: relayPortMain, port2: relayPortHost } = new MessageChannelMain();
-      attachTerminalPtyRelay(relayPortMain, {
+    if (shouldAttachOhosTerminalBroker()) {
+      const { port1: brokerPortMain, port2: brokerPortHost } = new MessageChannelMain();
+      const disposeBroker = attachOhosTerminalBroker(brokerPortMain, {
         logger: dependencies.logger,
       });
+      child.once("exit", disposeBroker);
       initMessageWithPty = { ...hostInitMessage, terminalPtyAttached: true };
-      transferPorts = [port2, relayPortHost];
+      transferPorts = [port2, brokerPortHost];
     }
     child.postMessage(initMessageWithPty, transferPorts);
 

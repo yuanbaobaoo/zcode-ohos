@@ -8,6 +8,7 @@ import {
   type CliSessionControlRuntime,
 } from "../cli-session-control/index.js";
 import type { SessionControlBinding } from "@zcode/core/session-control";
+import { existsSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import {
@@ -666,9 +667,30 @@ export async function createZCodeApp(options: ZCodeAppOptions): Promise<ZCodeApp
       ).selection;
     let initialShellSelectionPromise: Promise<ExecutionShellSelection> | undefined;
     const resolveInitialShellSelection = (): Promise<ExecutionShellSelection> => {
-      initialShellSelectionPromise ??= (async () =>
-        (await options.resolveInitialBashShellSelection?.()) ??
-        (await resolveDefaultShellSelection()))();
+      initialShellSelectionPromise ??= (async () => {
+        // OHOS：Agent Bash 统一走 broker wrapper（内部再执行 /usr/bin/zsh -ilc），
+        // 不被 Host 的 integratedTerminalShell（bash）覆盖。路径是 Main 固定写入的
+        // 应用沙箱文件；env 可能被 CLI 的 sanitize 丢掉，所以以文件存在为准。
+        const brokerShell =
+          (options.env ?? process.env).ZCODE_OHOS_AGENT_SHELL?.trim() ||
+          (existsSync("/data/storage/el2/base/files/zcode-terminal/zsh")
+            ? "/data/storage/el2/base/files/zcode-terminal/zsh"
+            : undefined);
+        if (brokerShell) {
+          return {
+            id: "ohos-broker-zsh",
+            label: "zsh (OHOS terminal broker)",
+            path: brokerShell,
+            dialect: "posix",
+            source: "auto-detected",
+            display: { name: "zsh" },
+          } satisfies ExecutionShellSelection;
+        }
+        return (
+          (await options.resolveInitialBashShellSelection?.()) ??
+          (await resolveDefaultShellSelection())
+        );
+      })();
       return initialShellSelectionPromise;
     };
     const initializeSessionShellEnvironment = async (): Promise<void> => {
