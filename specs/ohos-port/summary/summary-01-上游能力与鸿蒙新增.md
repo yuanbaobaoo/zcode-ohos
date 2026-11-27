@@ -65,7 +65,7 @@
 | unix socket     | 工作区里的路径                                                | el2 下的 socket 目录（`ZCODE_OHOS_SOCKET_DIR`）                                                                 | 两套目录并存，别混用（impl-03）                                                                                        |
 | io_uring        | libuv 默认打开                                                | 构建期给 `libelectron.so` 打二进制补丁关掉                                                                      | 换 Electron 端口要重新锚定（impl-03）                                                                                  |
 | JIT 内存        | 沙箱允许 RWX                                                  | 靠 sqlite 原生绑定初始化时的 `prctl(jit)` 解锁                                                                  | 解锁动作寄生在原生绑定里（impl-03）                                                                                    |
-| 电脑控制        | macOS Helper 进程加 broker socket                             | ArkTS HAR 跑在独立 `:cua` 进程（按需拉起），文件桥通信；真屏截图/注入 + `TYPE_FLOAT` 指针                       | 指针是独立 `TYPE_FLOAT` 窗口（需 `SYSTEM_FLOAT_WINDOW` ACL），不是系统光标；权限按"辅助操作 + 截屏"两项聚合（impl-06） |
+| 电脑控制        | macOS Helper 进程加 broker socket                             | ArkTS HAR 跑在独立 `:cua` 进程（按需拉起），文件桥通信；真屏截图/注入（系统光标）                               | 不提供自定义 Agent 指针 overlay，也不声明 `SYSTEM_FLOAT_WINDOW`；权限按"辅助操作 + 截屏"两项聚合（impl-06） |
 | 设备通道        | 官方 `hdc` server                                             | 随包的 `hdc-direct` CLI 直连 hdcd                                                                               | 自成仓库，单独发版（impl-07）                                                                                          |
 | 更新检查        | electron-updater 下完自己装                                   | 查 GitHub Release（API → atom → 镜像三级降级），再开浏览器下载                                                  | 不能自动装；请求必须直连（impl-02）                                                                                    |
 | 目录与全盘授权  | macOS 的 TCC 授权框                                           | ArkTS 轮询 `checkAccessToken` 写桥文件，再推回 renderer                                                         | 先落沙箱保证能启动、授权后迁回；按需引导（impl-04）                                                                    |
@@ -79,7 +79,7 @@
 | 剪贴板图片      | Electron 44 的 `ClipboardItem`                                | 回退到 `clipboard.writeImage`；鸿蒙走 UDMF pixelmap                                                             | 已验证可用：`writeImage` 后 `availableFormats()=["image/png"]`、`readImage()` 可读回                                   |
 | 浏览器控制桥    | node_repl 的浏览器代理 socket 用 `tmpdir()`（`~/.zcode/tmp`） | 与 `znr`/`znrc` 同规则落 `ZCODE_OHOS_SOCKET_DIR`（el2 tmp）                                                     | 真实 home 上 AF_UNIX bind 被拦；必须由 host 下发该目录                                                                 |
 | 浏览器截图      | CDP `Page.captureScreenshot`                                  | main 直接 `webContents.capturePage()`：viewport/clip 直读；fullPage 滚动分段 capturePage + main 行拼接          | CDP 截图在端口上 SIGTRAP；CDP metrics override 不改变 guest surface（真机实测只返回视口），因此用滚动分段 + 行拼接     |
-| 官方插件缓存    | 按 `version` 目录 seed，内容变化靠版本号换目录                | 同步 bump `node-repl-host` 的 package/plugin/catalog 版本                                                       | 只改代码不 bump 版本时，缓存目录不变，新代码不会生效（真机实证）                                                       |
+| 官方插件缓存    | 按 `version` 目录 seed，内容变化靠版本号换目录                | `dist/build-identity.json` 增加 `server.js` SHA-256；内容变化即重 seed                                             | 只改 CUA 代码不 bump 版本时，旧缓存不会自动更新（真机实证）                                                            |
 | 模拟器渲染      | 直接用 GPU 加速                                               | 按设备判据切软件合成/ANGLE + SwiftShader，三态可配                                                              | 模拟器上是软件渲染，有性能代价（impl-05）                                                                              |
 
 ### 自动检查
@@ -114,8 +114,7 @@
 | Desktop 目录按需授权     | 全盘和 Desktop 两类目录各自按需申请，Desktop 由系统弹窗处理          | 首次启动时 home 往往不可写，不授权就只能待在沙箱里                         | impl-04 |
 | 系统栏主题跟随           | 浅色 / 深色 / 跟随系统三态，运行期即时生效                           | 端口的 `nativeTheme` 是空转的，系统栏由 ArkTS 绘制                         | impl-05 |
 | 电脑控制的权限校验       | 辅助操作和截屏两项权限聚合，缺一个就禁用，并在设置页给引导           | 鸿蒙的注入和截图不是点一下就有，要先拿系统权限                             | impl-06 |
-| Agent 指针               | 屏幕上可见的箭头 + 点击脉冲，用户能看见 Agent 点了哪                 | 真屏注入 move 不会产生系统光标，用户否则是"黑箱操作"                       | impl-06 |
-| CUA 独立进程             | `:cua` 进程按需拉起、stop 即退，与 app 生命周期解耦                  | 上游 Helper 是独立进程；鸿蒙侧把桥与指针关在单独进程里，权限边界更清楚     | impl-06 |
+| CUA 独立进程             | `:cua` 进程按需拉起、stop 即退，与 app 生命周期解耦                  | 上游 Helper 是独立进程；鸿蒙侧把桥、输入与截图关在单独进程里，权限边界更清楚     | impl-06 |
 | 语音输入的权限桥         | ArkWeb 采集时向系统申请麦克风权限                                    | 端口的 `systemPreferences` 没实现，上游那套授权在鸿蒙拿不到麦克风          | impl-09 |
 | 模拟器检测与软件渲染降级 | 识别模拟器、切软件合成（v40）/ ANGLE + SwiftShader，设置页留三态兜底 | 模拟器的 GPU 直通撑不住 Chromium EGL，会直接黑屏                           | impl-05 |
 | 开发包独立身份           | dev 包名、桌面名、窗口标题带后缀，独立调试签名，和正式包同机共存     | 同一台机器既要装正式包，又要装自己构建的包                                 | impl-08 |

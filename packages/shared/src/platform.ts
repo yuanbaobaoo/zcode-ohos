@@ -821,7 +821,7 @@ export interface OhosFullDiskAccessStatus {
  * 辅助操作（CONTROL_DEVICE）、截屏（CUSTOM_SCREEN_CAPTURE）。
  * 录屏走截屏 API 的连续帧，不再需要 CUSTOM_SCREEN_RECORDING（2026-11-05）。
  * 虚拟屏与悬浮窗（ACCESS_VIRTUAL_SCREEN / FLOAT_VIEW）已随虚拟屏方案删除，
- * 不再参与门禁；Agent 指针的 SYSTEM_FLOAT_WINDOW 缺了也能控制，只影响指针可见性。
+ * 不再参与门禁；不提供自定义 Agent 指针，因此也不需要 SYSTEM_FLOAT_WINDOW。
  */
 export interface OhosComputerControlPermissions {
   controlDevice: boolean;

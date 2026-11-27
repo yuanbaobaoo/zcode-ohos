@@ -16,9 +16,6 @@ import fs from '@ohos.file.fs';
 import util from '@ohos.util';
 
 const TAG: string = 'ComputerControl';
-// 真屏指针空闲回收：CUA 会话异常结束时也不能把全局窗口永久留在桌面上。
-// 对齐上游 ghost cursor 的 20s activity lease。
-const CURSOR_IDLE_MS: number = 20 * 1000;
 const BRIDGE_DIR_NAME: string = 'computer-control';
 const TOKEN_FILENAME: string = 'token.json';
 const STATUS_FILENAME: string = 'status.json';
@@ -117,12 +114,6 @@ interface RecordResult {
   durationMs: number;
 }
 
-interface CursorMark {
-  x: number;
-  y: number;
-  clicked: boolean;
-}
-
 interface ShotResult {
   path: string;
   bytes: number;
@@ -131,7 +122,6 @@ interface ShotResult {
   display_width?: number;
   display_height?: number;
   provider: string;
-  cursor?: CursorMark;
 }
 
 interface WindowLayoutResult {
@@ -308,14 +298,6 @@ export class ComputerControlService {
   }
 
   private bridgeDir: string = '';
-  private cursorX: number = -1;
-  private cursorY: number = -1;
-  private cursorClicked: boolean = false;
-  private cursorWindow: window.Window | undefined;
-  private cursorWindowVisible: boolean = false;
-  private cursorIdleTimer: number = -1;
-  // 指针是纯视觉能力：SYSTEM_FLOAT_WINDOW 缺失/窗口创建失败时只丢指针，不阻塞控制。
-  private cursorUnavailable: boolean = false;
   private lastShotWidth: number = 0;
   private lastShotHeight: number = 0;
   private lastDisplayWidth: number = 0;
@@ -683,92 +665,6 @@ export class ComputerControlService {
     await uiCtx.startAbility(want, options);
   }
 
-  // ————————————————————————— Agent 指针（impl-06） —————————————————————————
-
-  private async ensureCursorWindow(): Promise<window.Window> {
-    if (this.cursorWindow !== undefined) {
-      return this.cursorWindow;
-    }
-    const ctx = this.contextForPermission;
-    if (ctx === undefined) {
-      throw fail(801, 'ability context unavailable');
-    }
-    const cursor = await window.createWindow({
-      name: 'zcode-agent-cursor',
-      windowType: window.WindowType.TYPE_FLOAT,
-      ctx: ctx,
-      displayId: 0,
-    });
-    await cursor.setUIContent('pages/CursorOverlay');
-    await cursor.resize(64, 64);
-    await cursor.setWindowFocusable(false);
-    await cursor.setWindowTouchable(false);
-    cursor.setWindowBackgroundColor('#00000000');
-    this.cursorWindow = cursor;
-    return cursor;
-  }
-
-  private async moveCursorWindow(x: number, y: number): Promise<void> {
-    const cursor = await this.ensureCursorWindow();
-    // 首次动作不能先跳到终点再 show；否则用户只看到“直接点击”。
-    const fromX = this.cursorX >= 0 ? this.cursorX : Math.max(0, x - 150);
-    const fromY = this.cursorY >= 0 ? this.cursorY : Math.max(0, y - 90);
-    // 热点在 42×42 图标内约 (18,10)，窗口坐标要减去热点。
-    await cursor.moveWindowTo(Math.round(fromX) - 18, Math.round(fromY) - 10);
-    if (!this.cursorWindowVisible) {
-      await cursor.show();
-      this.cursorWindowVisible = true;
-      await sleep(20);
-    }
-    const steps: number = 14;
-    const durationMs: number = 240;
-    for (let i = 1; i <= steps; i += 1) {
-      const t = i / steps;
-      const eased = 1 - Math.pow(1 - t, 3);
-      const cx = fromX + (x - fromX) * eased;
-      const cy = fromY + (y - fromY) * eased;
-      await cursor.moveWindowTo(Math.round(cx) - 18, Math.round(cy) - 10);
-      await sleep(Math.max(1, Math.round(durationMs / steps)));
-    }
-    this.cursorX = x;
-    this.cursorY = y;
-    this.touchCursorIdle();
-  }
-
-  private touchCursorIdle(): void {
-    if (this.cursorIdleTimer !== -1) {
-      clearTimeout(this.cursorIdleTimer);
-    }
-    this.cursorIdleTimer = setTimeout((): void => {
-      void this.hideCursorWindow();
-    }, CURSOR_IDLE_MS);
-  }
-
-  private async pulseCursorWindow(): Promise<void> {
-    this.touchCursorIdle();
-    AppStorage.setOrCreate<boolean>('agentCursorPulse', true);
-    setTimeout((): void => {
-      AppStorage.setOrCreate<boolean>('agentCursorPulse', false);
-    }, 160);
-  }
-
-  private async hideCursorWindow(): Promise<void> {
-    if (this.cursorIdleTimer !== -1) {
-      clearTimeout(this.cursorIdleTimer);
-      this.cursorIdleTimer = -1;
-    }
-    const cursor = this.cursorWindow;
-    this.cursorWindow = undefined;
-    this.cursorWindowVisible = false;
-    if (cursor !== undefined) {
-      try {
-        await cursor.destroyWindow();
-      } catch (err) {
-        // 窗口已销毁
-      }
-    }
-  }
-
   // 输入/截图目标 display：只接受显式 displayId，默认真实屏。
   private targetDisplayId(requested: Object | undefined): number {
     return typeof requested === 'number' ? requested : 0;
@@ -931,69 +827,6 @@ export class ComputerControlService {
 
   // 用鸿蒙公开截屏 API 抓整屏并编码 JPEG 落盘到桥目录；失败按 BusinessError 码回传。
   // 权限：ohos.permission.CUSTOM_SCREEN_CAPTURE（user_grant / normal，module.json5 已声明）。
-  // 真屏 CUA 没有系统指针：把最后一次 move/click 画进截图，至少让用户/模型看到落点。
-  // 这是截图内标记，不覆盖系统桌面；全局指针覆盖层需要 SYSTEM_FLOAT_WINDOW（当前 ACL 不可用）。
-  private async drawCursorMarker(pixelMap: image.PixelMap): Promise<image.PixelMap> {
-    if (this.cursorX < 0 || this.cursorY < 0) {
-      return pixelMap;
-    }
-    hilog.info(0x0000, TAG, 'draw cursor marker at %{public}d,%{public}d', this.cursorX, this.cursorY);
-    const info = await pixelMap.getImageInfo();
-    const width = info.size.width;
-    const height = info.size.height;
-    const sourceStride = info.stride > 0 ? info.stride : width * 4;
-    const buffer = new ArrayBuffer(sourceStride * height);
-    await pixelMap.readPixelsToBuffer(buffer);
-    const source = new Uint8Array(buffer);
-    // readPixelsToBuffer 保留 rowStride；先按 stride 重排成紧密 RGBA/BGRA 再画。
-    const packed = new Uint8Array(width * 4 * height);
-    for (let row = 0; row < height; row += 1) {
-      const from = row * sourceStride;
-      packed.set(source.subarray(from, from + width * 4), row * width * 4);
-    }
-    const bytes = packed;
-    const cx = Math.round(this.cursorX);
-    const cy = Math.round(this.cursorY);
-    const radius: number = this.cursorClicked ? 14 : 10;
-    for (let dy = -radius; dy <= radius; dy += 1) {
-      for (let dx = -radius; dx <= radius; dx += 1) {
-        const distance = dx * dx + dy * dy;
-        if (distance > radius * radius) {
-          continue;
-        }
-        // 圆环 + 中心点：白色环，红色中心（BGRA 字节序）。
-        const inner = (radius - 3) * (radius - 3);
-        const isRing = distance >= inner;
-        if (!isRing && distance > 4) {
-          continue;
-        }
-        const x = cx + dx;
-        const y = cy + dy;
-        if (x < 0 || y < 0 || x >= width || y >= height) {
-          continue;
-        }
-        const index = (y * width + x) * 4;
-        if (isRing) {
-          bytes[index] = 255;
-          bytes[index + 1] = 255;
-          bytes[index + 2] = 255;
-        } else {
-          bytes[index] = 40;
-          bytes[index + 1] = 40;
-          bytes[index + 2] = 255;
-        }
-        bytes[index + 3] = 255;
-      }
-    }
-    // 原始 screenshot PixelMap 是只读的；复制成可编辑 PixelMap 再画标记。
-    return await image.createPixelMap(packed.buffer as ArrayBuffer, {
-      size: { width: width, height: height },
-      srcPixelFormat: image.PixelMapFormat.RGBA_8888,
-      pixelFormat: image.PixelMapFormat.RGBA_8888,
-      editable: true,
-    });
-  }
-
   private async captureScreen(args: Record<string, Object> | undefined): Promise<Object> {
     const displayArg = args?.['displayId'];
     const displayId = typeof displayArg === 'number' ? displayArg : 0;
@@ -1003,15 +836,6 @@ export class ComputerControlService {
     let pixelMap: image.PixelMap | undefined;
     try {
       pixelMap = await screenshot.capture(option);
-      const withMarker = await this.drawCursorMarker(pixelMap);
-      if (withMarker !== pixelMap) {
-        try {
-          await pixelMap.release();
-        } catch (err) {
-          // 释放失败不影响已生成的副本
-        }
-        pixelMap = withMarker;
-      }
       const sourceInfo = await pixelMap.getImageInfo();
       const displayWidth = sourceInfo.size.width;
       const displayHeight = sourceInfo.size.height;
@@ -1051,9 +875,6 @@ export class ComputerControlService {
         display_height: displayHeight,
         provider: 'arkts-screenshot',
       };
-      if (this.cursorX >= 0) {
-        result.cursor = { x: this.cursorX, y: this.cursorY, clicked: this.cursorClicked };
-      }
       hilog.info(0x0000, TAG, 'screenshot ok: %{public}dx%{public}d %{public}d bytes',
         result.width, result.height, result.bytes);
       return result;
@@ -1134,26 +955,9 @@ export class ComputerControlService {
         const x = op.x ?? 0;
         const y = op.y ?? 0;
         await this.mouse!.moveTo(displayId, x, y);
-        this.cursorX = x;
-        this.cursorY = y;
-        this.cursorClicked = false;
-        if (displayId === 0 && !this.cursorUnavailable) {
-          try {
-            await this.moveCursorWindow(x, y);
-          } catch (err) {
-            // 指针窗口创建/移动失败（多为 SYSTEM_FLOAT_WINDOW ACL 缺失）不影响输入注入。
-            this.cursorUnavailable = true;
-            hilog.warn(0x0000, TAG, 'cursor overlay unavailable, continue without pointer: %{public}s',
-              JSON.stringify(err));
-          }
-        }
         break;
       }
       case 'button_down':
-        this.cursorClicked = true;
-        if (displayId === 0) {
-          await this.pulseCursorWindow();
-        }
         await this.ensureControllers();
         await this.mouse!.pressButton(buttonOf(op.button ?? 0));
         break;
@@ -1210,8 +1014,6 @@ export class ComputerControlService {
         await sleep(Math.min(op.ms ?? 0, 10_000));
         break;
       case 'reset':
-        this.cursorUnavailable = false;
-        await this.hideCursorWindow();
         break;
       default:
         throw fail(999999, `unknown op: ${op.op ?? '(none)'}`);

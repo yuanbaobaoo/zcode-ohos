@@ -30,8 +30,9 @@ On HarmonyOS the Computer Use runtime ships inside the app:
   one, and never look for **virtual_screen_start** — the tool does not exist here.
 - There is no accessibility tree on this platform: observe with screenshots and
   act on screenshot coordinates (visual mode).
-- A red agent cursor overlay follows move/click on the real screen; clicking pulses
-  the cursor. Screenshots also include the last move/click marker.
+- Input injection drives the normal system pointer. This platform does not draw a
+  custom agent cursor overlay, and screenshots do not include a synthetic pointer
+  marker; verify actions from the resulting app state or screenshot.
 - When the requested task is complete, call **agent.computerUse.stop()** before
   replying. Do not leave a session running after the final response.
 

@@ -98,7 +98,7 @@ specs/ohos-port/
 | [impl-03 运行时与终端](./impl/impl-03-运行时与终端.md)                 | 进程模型、22 个适配点、终端 broker、shell env、sqlite、通知      | 已实现          |
 | [impl-04 权限、文件与凭据](./impl/impl-04-权限文件与凭据.md)           | 权限矩阵与授权 API、全盘/Desktop 目录授权、凭据安全存储          | 平台事实+已实现 |
 | [impl-05 显示、主题与性能](./impl/impl-05-显示主题与性能.md)           | 模拟器渲染降级、系统栏深浅跟随、真机渲染基线                     | 已实现+清单     |
-| [impl-06 本机电脑控制](./impl/impl-06-本机电脑控制.md)                 | 真屏 CUA、Agent 指针、独立 Helper、工具面规则、链路排查          | 已实现          |
+| [impl-06 本机电脑控制](./impl/impl-06-本机电脑控制.md)                 | 真屏 CUA、独立 Helper、工具面规则、链路排查                      | 已实现          |
 | [impl-07 设备通道与调试](./impl/impl-07-设备通道与调试.md)             | 随包 hdc-direct、host 注入、devecocli 拦截、内置 skill、设备排查 | 已实现          |
 | [impl-08 开发包与数据根](./impl/impl-08-开发包与数据根.md)             | dev 包身份（包名/label/签名）与独立数据根 `~/.zcode-dev`         | 已实现          |
 | [impl-09 投送与语音输入](./impl/impl-09-投送与语音输入.md)             | 华为分享投送、Composer 语音输入                                  | 已实现          |
@@ -136,7 +136,7 @@ specs/ohos-port/
 
 1. **选 Electron，不重写也不套壳**：复用上游 UI/业务/Agent 源码，只在运行时适配层解决平台差异；二进制只做一处 io_uring 禁用补丁。
 2. **单一控制通道**：产品级桌面控制只保留 CUA → ArkTS 桥；设备调试只经 `hdc-direct` CLI + skill，不提供 UI 控制工具面。
-3. **电脑控制在真屏上做**：`displayId=0` 截图与注入，`TYPE_FLOAT` 透明窗口显示 Agent 指针；虚拟屏 + PiP 现阶段不做（见 [defer-01](./defer/defer-01-虚拟屏与虚拟桌面.md)）。
+3. **电脑控制在真屏上做**：`displayId=0` 截图与注入，直接驱动系统光标；不提供自定义指针 overlay，虚拟屏 + PiP 现阶段不做（见 [defer-01](./defer/defer-01-虚拟屏与虚拟桌面.md)）。
 4. **hdc-direct CLI**：随包 `hdc-direct` 直连 hdcd，host 注入 `ZCODE_HDC_TARGET`；提示词由内置 skill `ohos-dev` 承担。
 5. **终端由 broker 持有系统 zsh**：Main 用用户 CLT Node 拉起 broker，Host 经 MessagePort 走 `ohos-pty`；不引入 PTY/HNP，没有 CLT Node 时明确报错。
 6. **无需重编 Electron**：平台约束全部在适配层解决。

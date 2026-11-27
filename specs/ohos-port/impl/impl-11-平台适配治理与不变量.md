@@ -76,7 +76,6 @@
 | `requestPermissionOnSetting` 请求 manual_settings             | 恒 `12100014`，API 用错                                                                                    |
 | main 侧 shots 子通道（`pollJsonRequests` 与 main 版截图落盘） | main 不提供 shots 通道；截图由 ArkTS 写 `computer-control/shots/`，runtime 读回 base64                     |
 | `ohos_hdc` 工具与迷你 CLT shim                                | 设备调试走随包 `hdc-direct` CLI + 内置 skill（[impl-07](impl-07-设备通道与调试.md)）；工具面与 shim 不提供 |
-| `SYSTEM_FLOAT_WINDOW` 之外的第二套指针方案                    | 指针只有 `TYPE_FLOAT` 窗口一种实现（[impl-06](impl-06-本机电脑控制.md) §6）                                |
 | HNP（`electron.hnp`）                                         | 装机报 9568407；`module.json5` 里 `hnpPackages` 保持注释状态，恢复需先解决打包                             |
 | node-pty 与 Main 托管 zsh                                     | 用户明确否决；forkpty 不可用（[impl-03](impl-03-运行时与终端.md) §9/§10）                                  |
 | 官方 hdc server 作为产品通道                                  | 沙箱内起不来，且 `list targets` 恒空（[impl-07](impl-07-设备通道与调试.md)）                               |
@@ -91,7 +90,7 @@
 | 方案                                             | 结论   | 依据                                                                                                       |
 | ------------------------------------------------ | ------ | ---------------------------------------------------------------------------------------------------------- |
 | hdc server 替代 hdc-direct                       | 不切换 | 沙箱内 server 能起但 `list targets` 恒空；hdc-direct 直连 hdcd 已验证可用，切换无收益                      |
-| 指针画在 ZCode 主窗口内 / 用普通应用窗口做覆盖层 | 否决   | 前者只覆盖 ZCode、无法提示其它应用上的点击；后者会抢焦点/拦截输入（[impl-06](impl-06-本机电脑控制.md) §6） |
+| 自定义 Agent 指针 overlay（TYPE_FLOAT / 主窗口内） | 否决   | 真机 `setUIContent` timeout、窗口无 leash；主窗口内又只覆盖 ZCode。输入注入直接驱动系统光标（[impl-06](impl-06-本机电脑控制.md) §6） |
 
 ## 8 验收
 

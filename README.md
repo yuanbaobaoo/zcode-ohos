@@ -71,7 +71,7 @@ pnpm ohos:bundle             # 打包：正式包（production 后端），版�
 | 最新未签名 HAP      | [ZCode-latest-ohos-arm64-unsigned.hap](https://github.com/yuanbaobaoo/zcode-ohos/releases/latest/download/ZCode-latest-ohos-arm64-unsigned.hap) |
 | 历史版本 / 校验文件 | [Releases](https://github.com/yuanbaobaoo/zcode-ohos/releases)（推 `v<versionName>` tag，CI 自动构建发布，附 sha256）                           |
 
-装之前要先自己签名：Profile 必须带上面那 6 个受限权限的 ACL，否则装机报 9568289，见
+装之前要先自己签名：Profile 必须带上面那 7 个受限权限的 ACL，否则装机报 9568289，见
 [自行签名安装](#自行签名安装权限提示)。
 
 ## 环境准备
@@ -157,7 +157,7 @@ pnpm ohos:run -- --hqf --device 127.0.0.1:5555   # 改了构建产物（out/）�
 
 ## 自行签名安装（权限提示）
 
-Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 8 个受限权限（`system_basic` / `manual_settings`），
+Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 7 个受限权限（`system_basic` / `manual_settings`），
 **签名用的 Profile 必须在 `allowed-acls` 里逐条写上**，否则装机直接报 9568289。
 
 | 受限权限                                            | 用途                                 | 备注                                                       |
@@ -169,7 +169,6 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 | `ohos.permission.READ_WRITE_USER_FILE`              | 读写真实用户 home                    | 缺了用户 shell 环境注入失效                                |
 | `ohos.permission.READ_PASTEBOARD`                   | 读取剪贴板                           |                                                            |
 | `ohos.permission.READ_WRITE_DESKTOP_DIRECTORY`      | Desktop 目录读写                     | 未授予时 Desktop 报 EPERM，只有全盘权限不够                |
-| `ohos.permission.SYSTEM_FLOAT_WINDOW`               | 电脑控制的 Agent 指针覆盖层          | 缺失时电脑控制可用但看不到指针                             |
 
 前两项是应用能跑起来的底线，**不要为了绕过安装限制删掉它们**——删了也照样卡在其余受限权限上。
 
@@ -220,7 +219,7 @@ hdc shell "hilog -G 16M" && hdc shell "hilog -x -T Electron" # 应用日志（ma
 | 进程模型、22 个适配点、终端 broker、shell env                          | [impl-03 运行时与终端](specs/ohos-port/impl/impl-03-运行时与终端.md)                                                              |
 | 平台事实：权限 / V8 ABI / 沙箱约束 / 文件授权 / 凭据（改适配层前必读） | [impl-04 权限、文件与凭据](specs/ohos-port/impl/impl-04-权限文件与凭据.md)                                                        |
 | 模拟器渲染降级、系统栏主题、真机性能基线                               | [impl-05 显示、主题与性能](specs/ohos-port/impl/impl-05-显示主题与性能.md)                                                        |
-| 电脑控制：真屏 CUA、Agent 指针、工具面与链路排查                       | [impl-06 本机电脑控制](specs/ohos-port/impl/impl-06-本机电脑控制.md)                                                              |
+| 电脑控制：真屏 CUA、工具面与链路排查                                   | [impl-06 本机电脑控制](specs/ohos-port/impl/impl-06-本机电脑控制.md)                                                              |
 | 设备通道：随包 hdc-direct、devecocli 拦截、内置 skill                  | [impl-07 设备通道与调试](specs/ohos-port/impl/impl-07-设备通道与调试.md)                                                          |
 | 开发包身份与独立数据根                                                 | [impl-08 开发包与数据根](specs/ohos-port/impl/impl-08-开发包与数据根.md)                                                          |
 | 投送与语音输入                                                         | [impl-09 投送与语音输入](specs/ohos-port/impl/impl-09-投送与语音输入.md)                                                          |

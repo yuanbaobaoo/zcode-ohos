@@ -402,6 +402,19 @@ describe("ohos 工具面适配（P0/P1）", () => {
     expect(launch?.args.bundleName).toBe("com.huawei.hmos.browser");
   });
 
+  it("Settings 使用显式 MainAbility 拉起（launcher want 无法命中系统设置）", async () => {
+    const { runtime, commands } = createRuntime(join(setupBridgeDir(), ""), () => ({ launched: true }));
+    const result = await execute(runtime, "get_app_state", {
+      app_ref: { bundle_id: "com.huawei.hmos.settings" },
+    });
+    expect(result.isError).toBeFalsy();
+    const launch = commands.find((command) => command.type === "launch");
+    expect(launch?.args).toMatchObject({
+      bundleName: "com.huawei.hmos.settings",
+      ability: "com.huawei.hmos.settings.MainAbility",
+    });
+  });
+
   it("显示名别名解析到默认浏览器 bundle", async () => {
     const { runtime, commands } = createRuntime(join(setupBridgeDir(), ""), () => ({ launched: true }));
     const result = await execute(runtime, "get_app_state", {

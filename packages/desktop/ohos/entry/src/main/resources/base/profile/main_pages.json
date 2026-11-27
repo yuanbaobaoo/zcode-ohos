@@ -7,7 +7,6 @@
     "pages/WindowNode",
     "pages/WebPage",
     "pages/NodeHandleWindow",
-    "pages/NodeHandleSubWindow",
-    "pages/CursorOverlay"
+    "pages/NodeHandleSubWindow"
   ]
 }

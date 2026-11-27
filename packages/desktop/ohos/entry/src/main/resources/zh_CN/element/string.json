@@ -45,10 +45,6 @@
       "value": "截取屏幕以支持电脑控制的视觉闭环"
     },
     {
-      "name": "system_float_window",
-      "value": "Agent 虚拟指针"
-    },
-    {
       "name": "microphone_reason",
       "value": "录制语音以使用输入框语音输入"
     }

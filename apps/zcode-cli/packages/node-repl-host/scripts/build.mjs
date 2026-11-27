@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -57,10 +58,10 @@ export const buildNodeReplHostBundle = async ({
     target: "node24",
     external: ["sharp"],
   });
+  const bundled = await readFile(outfile, "utf8");
   // 构建期守卫：define 名一旦漂移（改名、被 createSharedDefines 之类重构吞掉），
   // 产物会静默退回空串，而症状只在正式包出现且表现为超时。这里立刻失败，别再让它溜到用户手上。
   if (cuaHelperBuildId) {
-    const bundled = await readFile(outfile, "utf8");
     if (!bundled.includes(cuaHelperBuildId)) {
       throw new Error(
         `[node-repl-host] ZCODE_CUA_HELPER_BUILD_ID=${cuaHelperBuildId} 未折叠进 ${outfile}：` +
@@ -71,9 +72,14 @@ export const buildNodeReplHostBundle = async ({
   // 修复原因：官方插件 seed 按版本复用缓存，而 server.js 的 build id 每条流水线都变、版本号不变。
   // 写出构建身份文件，供 bootstrap 的 buildIdentityPath 比较，桌面升级后才会重新 seed。
   // 写在 outfile 所在 dist 根目录（默认 dist/build-identity.json），测试的临时输出不会改写真实 dist。
+  //
+  // 版本目录只有 0.7.4 时，单靠 cuaHelperBuildId 不够：OHOS/开发构建的 build id 为空，
+  // 缓存会一直沿用旧 server.js（真机实证：Settings 拉起、坐标换算都还停在旧 runtime）。
+  // 把产物内容摘要也并进构建身份，同版本下只要 server.js 变了就重新 seed。
+  const serverSha256 = createHash("sha256").update(bundled).digest("hex");
   await writeFile(
     resolve(dirname(outfile), "..", "build-identity.json"),
-    `${JSON.stringify({ cuaHelperBuildId })}\n`,
+    `${JSON.stringify({ cuaHelperBuildId, serverSha256 })}\n`,
   );
   return { outfile, cuaHelperBuildId };
 };

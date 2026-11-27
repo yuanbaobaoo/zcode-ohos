@@ -284,8 +284,9 @@ ohos.permission.MICROPHONE`）触发，应用侧只需在 `module.json5` 声明�
   surface，且能触发懒加载；代价是固定头/动画元素会在每段重复。整页按
   `width*height*dpr²` 设设备像素上限，超限明确报错，不截半页。端口升级后需复验 CDP 截图。
 - 约束三（插件缓存）：`node-repl-host` 是官方 seed 单元，缓存目录按 `version` 区分且只在
-  目标目录不可用时回退上一版本；改其代码必须同步 bump `package.json`、`.zcode-plugin/plugin.json`
-  与 `official-plugin-definitions.ts` 中的版本，否则缓存目录不变，新代码不会生效（真机实证）。
+  目标目录不可用时回退上一版本；是否重新 seed 由 `dist/build-identity.json` 的
+  `cuaHelperBuildId` + `server.js` SHA-256 决定，内容变化即重建缓存，不依赖版本号变化。
+  发布版本号仍按发布规则更新。
 - 约束四（托盘归属）：状态栏图标只能有一个 owner。ArkTS 的 `addToStatusBar`（web_engine
   的 StatusBarManager）与 Electron `Tray` 同时注册时，后注册的条目会覆盖端口 tray item：图标还在，但 `Tray` 的
   `click`/context menu 永远收不到（真机实证）。OHOS 只由 main 创建 Tray，不注册 ArkTS 状态栏条目（扩展声明

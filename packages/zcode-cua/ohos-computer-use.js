@@ -54,7 +54,7 @@ function scalePoint(point) {
 const CURATED_APPS = [
   { name: "Default Browser", bundle_id: "com.huawei.hmos.browser" },
   { name: "Chromium", bundle_id: "com.huawei.ohos_chromium" },
-  { name: "Settings", bundle_id: "com.huawei.hmos.settings" },
+  { name: "Settings", bundle_id: "com.huawei.hmos.settings", ability: "com.huawei.hmos.settings.MainAbility" },
   { name: "Files", bundle_id: "com.huawei.hmos.files" },
   { name: "Notepad", bundle_id: "com.huawei.hmos.notepad" },
   { name: "Calculator", bundle_id: "com.huawei.hmos.calculator" },
@@ -505,7 +505,8 @@ function resolveAppRef(args) {
         'or discover it with hdc-direct shell: bm dump -a | grep <keyword>',
     );
   }
-  return { bundle_id: bundleId, name: raw.name ?? bundleId };
+  const ability = CURATED_APPS.find((app) => app.bundle_id === bundleId)?.ability;
+  return { bundle_id: bundleId, name: raw.name ?? bundleId, ...(ability ? { ability } : {}) };
 }
 
 async function listInstalledApps(bridgeDir, timeoutMs) {
@@ -519,7 +520,12 @@ async function listInstalledApps(bridgeDir, timeoutMs) {
 
 // startAbility 拉起：已在栈顶时只会前置，不重启（幂等）。
 async function launchApp(bridgeDir, timeoutMs, appRef) {
-  return await callBridge(bridgeDir, "launch", { bundleName: appRef.bundle_id }, { timeoutMs });
+  return await callBridge(
+    bridgeDir,
+    "launch",
+    { bundleName: appRef.bundle_id, ...(appRef.ability ? { ability: appRef.ability } : {}) },
+    { timeoutMs },
+  );
 }
 
 // 输入只指向真实桌面（display 0）；虚拟屏已下线。
@@ -861,7 +867,7 @@ export function createOhosComputerUseRuntime(options = {}) {
       }
     },
     async closeSession() {
-      // 会话结束回收真屏指针，行为对齐上游 Helper 的 turn-end hide。
+      // 会话结束重置输入状态并关闭 Helper（上游 turn-end 清理的鸿蒙等价物）。
       try {
         await callBridge(bridgeDir, "exec", { ops: [{ op: "reset" }] }, { timeoutMs: bridgeTimeoutMs });
         await callBridge(bridgeDir, "shutdown", {}, { timeoutMs: bridgeTimeoutMs });

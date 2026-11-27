@@ -2179,11 +2179,8 @@ exceptions:
       - packages/desktop/ohos/cua/hvigorfile.ts
       - packages/desktop/ohos/cua/oh-package.json5
       - packages/desktop/ohos/cua/src/main/ets/computerControl/ComputerControlService.ets
-      - packages/desktop/ohos/cua/src/main/ets/ui/CuaCursorOverlay.ets
       - packages/desktop/ohos/cua/src/main/module.json5
-      - packages/desktop/ohos/cua/src/main/resources/base/media/agent_cursor.png
       - packages/desktop/ohos/entry/src/main/ets/cuahelper/CuaHelperAbility.ets
-      - packages/desktop/ohos/entry/src/main/ets/pages/CursorOverlay.ets
       - packages/desktop/src/main/desktopOhosComputerControlPermission.ts
       - packages/ui/src/settings/computerUseAvailability.ts
       - packages/ui/src/hooks/useOhosComputerControlStatus.ts
@@ -2193,7 +2190,7 @@ exceptions:
       - packages/desktop/src/main/ohos/paths.ts
       - packages/desktop/src/main/ohos/fileBridge.ts
       - packages/ui/src/hooks/useOhosCuaPermissionReconcile.ts
-    reason: OHOS Computer Use producer（specs/ohos-port/impl/impl-06、impl-11）。ArkTS 执行端已从 entry 拆成独立 HAR（packages/desktop/ohos/cua/，含模块配置与指针资源），entry 只保留 CuaHelperAbility 与指针页面壳；门禁为辅助操作 + 截屏两个权限。闭源 Helper 的鸿蒙等价物收敛为两处：Node 侧单文件实现 ComputerUseRuntime 接缝（14 工具映射、op 编排、键表），ArkTS 侧薄解释器执行 inputEventClient 注入；两侧经 el2 沙箱文件桥通信（token 鉴权、无 shell 面）。权限状态桥（main 读者 + renderer 订阅 hook）沿用 impl-04 全盘文件同款三件套范式，仅平台语义。zcode-cua 占位包其余面保持 fail-closed，桌面其余包不受影响。node-repl-host 的两处为平台接线：身份判定自持（bundle 边界只允许引一个 shared 模块，impl-11）与 broker socket 目录（真实 home 拦截 AF_UNIX bind，走 host 下发的 el2 socket 目录）。desktop/src/main/ohos/ 是 M4 的桥原语与路径单一来源：把原先 4 份各自手写的 watch/轮询/原子写收敛成一处，路径从 windowTheme 迁出，node 侧与 ArkTS 侧的一致性由 ohosBridgePathsContract 测试钉住；平台身份守卫由 ohosPlatformReadGuard 测试钉住。
+    reason: OHOS Computer Use producer（specs/ohos-port/impl/impl-06、impl-11）。ArkTS 执行端已从 entry 拆成独立 HAR（packages/desktop/ohos/cua/，含模块配置与截图资源），entry 只保留 CuaHelperAbility；门禁为辅助操作 + 截屏两个权限。闭源 Helper 的鸿蒙等价物收敛为两处：Node 侧单文件实现 ComputerUseRuntime 接缝（14 工具映射、op 编排、键表），ArkTS 侧薄解释器执行 inputEventClient 注入；两侧经 el2 沙箱文件桥通信（token 鉴权、无 shell 面）。权限状态桥（main 读者 + renderer 订阅 hook）沿用 impl-04 全盘文件同款三件套范式，仅平台语义。zcode-cua 占位包其余面保持 fail-closed，桌面其余包不受影响。node-repl-host 的两处为平台接线：身份判定自持（bundle 边界只允许引一个 shared 模块，impl-11）与 broker socket 目录（真实 home 拦截 AF_UNIX bind，走 host 下发的 el2 socket 目录）。desktop/src/main/ohos/ 是 M4 的桥原语与路径单一来源：把原先 4 份各自手写的 watch/轮询/原子写收敛成一处，路径从 windowTheme 迁出，node 侧与 ArkTS 侧的一致性由 ohosBridgePathsContract 测试钉住；平台身份守卫由 ohosPlatformReadGuard 测试钉住。
   - id: session-features-attribution-header-edit
     rule: unmanaged-new-file
     paths: [apps/zcode-cli/packages/adapters/src/model/runner-attribution.ts]

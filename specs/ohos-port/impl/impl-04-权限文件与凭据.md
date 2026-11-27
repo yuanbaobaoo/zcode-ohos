@@ -21,14 +21,13 @@
 | `ACCESS_USER_FULL_DISK`                        | manual_settings        | home 以外未授权路径读写；引导见 [文件与目录权限](#文件与目录权限) | 沙箱外文件不可读                                                   |
 | `CONTROL_DEVICE`                               | manual_settings（ACL） | 输入注入、跨应用拉起、应用枚举                                    | 电脑控制整体不可用（注入 201）                                     |
 | `CUSTOM_SCREEN_CAPTURE`                        | user_grant             | `@ohos.screenshot` 截屏 + 帧流录屏                                | 截图/录屏不可用                                                    |
-| `SYSTEM_FLOAT_WINDOW`                          | system_basic（ACL）    | Agent 指针 `TYPE_FLOAT` 透明窗口                                  | 指针不可见（控制本身不受影响）                                     |
 | `MICROPHONE`                                   | user_grant             | 语音输入采集                                                      | 语音输入不可用                                                     |
 | `READ_PASTEBOARD`                              | system_grant（受限）   | 读剪贴板（粘贴图片/文本）                                         | 读取剪贴板被拒                                                     |
 | `FILE_ACCESS_PERSIST`                          | system_grant           | 选择器授权持久化                                                  | 每次重新选择文件                                                   |
 | `INTERNET` / `GET_NETWORK_INFO`                | system_grant           | 网络与网络状态                                                    | 无法联网                                                           |
 
 - `requestPermissionsFromUser` 与 `openPermissionOnSetting` 的适用类型见 §2；受限 ACL 由 debug Profile 携带（`devecocli signature generate` 按 `module.json5` 自动申请），缺 ACL 时装机报 **9568289**。
-- 电脑控制的权限聚合只要求 `CONTROL_DEVICE + CUSTOM_SCREEN_CAPTURE` 两个产品权限（[impl-06](impl-06-本机电脑控制.md)）；`SYSTEM_FLOAT_WINDOW` 只影响指针。
+- 电脑控制的权限聚合只要求 `CONTROL_DEVICE + CUSTOM_SCREEN_CAPTURE` 两个产品权限（[impl-06](impl-06-本机电脑控制.md)）；不声明 `SYSTEM_FLOAT_WINDOW`，也不创建自定义指针窗口。
 - 删权限前先确认没有代码路径依赖：`module.json5` 里的注释（如权限与 spec 的对应关系）就是线索。
 
 ### 2 授权 API 语义（决定 UX 的关键）
@@ -51,7 +50,7 @@
 - **被系统拒绝的是 AVScreenCapture 自定义录屏**：`desktopCapturer` 元数据可枚举但取帧永不返回；renderer `getDisplayMedia` 挂起；系统日志 `Verify custom screen recording failed`。这不是"鸿蒙没有三方截屏能力"。
 - **录屏 = 截屏帧流**：`record_start/record_stop` 以 1–5 fps 连续截图（JPEG 落 `computer-control/recordings/<session>/`），因此只需要截屏权限，不声明 `CUSTOM_SCREEN_RECORDING`。
 - 取屏失败时如实报 `unavailable`，由设置页引导授权；不降级到 native / hdcd。
-- 截图会缩到 1280 宽并叠加 Agent 指针标记，细节见 [impl-06](impl-06-本机电脑控制.md) §5。
+- 截图会缩到 1280 宽，不叠加指针标记，细节见 [impl-06](impl-06-本机电脑控制.md) §5。
 
 ### 4 V8 / NAPI：Smi 参数铁律（最重要）
 

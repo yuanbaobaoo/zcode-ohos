@@ -6,7 +6,7 @@ import { ComputerControlService } from 'cua';
 const TAG: string = 'CuaHelperAbility';
 
 // CUA 独立进程宿主（impl-06）：process=":cua"。
-// 只初始化文件桥与 TYPE_FLOAT 指针；窗口创建后立即最小化，避免抢前台。
+// 只初始化文件桥与输入/截图服务；窗口创建后立即最小化，避免抢前台。
 export default class CuaHelperAbility extends UIAbility {
   onCreate(): void {
     hilog.info(0x0000, TAG, 'onCreate');

@@ -84,15 +84,6 @@
         }
       },
       {
-        // 真屏 CUA 虚拟指针（impl-06）：TYPE_FLOAT 全局透明覆盖层，需 system_basic ACL。
-        "name": "ohos.permission.SYSTEM_FLOAT_WINDOW",
-        "reason": "$string:system_float_window",
-        "usedScene": {
-          "abilities": ["EntryAbility"],
-          "when": "always"
-        }
-      },
-      {
         // 屏幕捕获（impl-06）：desktopCapturer 在 OHOS 走 AVScreenCapture，系统要求
         // ohos.permission.CUSTOM_SCREEN_CAPTURE（user_grant / normal，third-party 可声明）。
         // 缺失时系统判 "Verify custom screen recording failed"，取帧调用永不返回（真机实证）。
