@@ -44,7 +44,7 @@ pnpm ohos:release            # 正式发布（固定 production）：默认 defa
 ```
 
 版本只在仓库根 `package.json` 里维护：`version` 是 zcode core（随上游同步），`ohos.patch` 是 OHOS
-补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch7` / `ZCode-4.0.0-patch7-…`；
+补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch8` / `ZCode-4.0.0-patch8-…`；
 `pnpm ohos:run` 用同一来源加 `-dev`，都不改 package.json。默认后端环境也不在构建脚本里——
 `ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle -- --env test`。
 发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后执行 `pnpm ohos:release`（默认 `default` 组无材料时出未签名包）。细节见
@@ -141,7 +141,7 @@ pnpm ohos:sign -- --product release --signing release   # 用自备材料签正�
 | `pnpm ohos:run -- --build`             | 连 JS 生产构建一起（改了 TS / React 源码，约 60s 全闭环） |
 | `pnpm ohos:run -- --build --agent`     | 再把 Agent bundle（`apps/zcode-cli`）一起重建             |
 | `pnpm ohos:run -- --device <sn>`       | 只部署到指定设备                                          |
-| `pnpm ohos:run -- --signing <name>`    | 用指定签名组（默认 `dev`，dev 证书可换组）                 |
+| `pnpm ohos:run -- --signing <name>`    | 用指定签名组（默认 `dev`，dev 证书可换组）                |
 | `pnpm ohos:run -- --hqf --device <sn>` | 增量热推，见下                                            |
 
 **增量热推**（可选，约 8s）：`--hqf` 拿 resfile 的 hash 与设备上的基线比对，小改动（≤200 个文件、
@@ -185,11 +185,11 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 `pnpm ohos:bundle` 只出未签名 HAP；`pnpm ohos:sign` 负责签名（hvigor 的 SignHap）。签名组在
 `build-profile.json5` 的 `signingConfigs[]` 里，product 的 `signingConfig` 选组；材料与密码由使用者维护。
 
-| 签名组    | 谁生成                                                                                          | 用途                                                                                                                       |
-| --------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `dev`     | devecocli（`devecocli auth login` → `signature generate --product dev`）                        | `ohos:run` 的 dev 包（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [impl-08](specs/ohos-port/impl/impl-08-开发包与数据根.md)）；材料缺失/过期时 `ohos:sign` 自动生成 |
-| `release` | 使用者自备：AGC 申请调试证书与 Profile 时勾上下列受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `release` 条目 | `pnpm ohos:release -- --signing release` / 正式包签名                                                                       |
-| 其它      | 使用者自备                                                                                      | `pnpm ohos:sign -- --product <p> --signing <name>`                                                                          |
+| 签名组    | 谁生成                                                                                                                                                                              | 用途                                                                                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dev`     | devecocli（`devecocli auth login` → `signature generate --product dev`）                                                                                                            | `ohos:run` 的 dev 包（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [impl-08](specs/ohos-port/impl/impl-08-开发包与数据根.md)）；材料缺失/过期时 `ohos:sign` 自动生成 |
+| `release` | 使用者自备：AGC 申请调试证书与 Profile 时勾上下列受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `release` 条目 | `pnpm ohos:release -- --signing release` / 正式包签名                                                                                                             |
+| 其它      | 使用者自备                                                                                                                                                                          | `pnpm ohos:sign -- --product <p> --signing <name>`                                                                                                                |
 
 - `storePassword` / `keyPassword` 必须是 DevEco/devecocli 生成的加密串（依赖 storeFile 同级的
   `material/` 目录），不能手写明文。
@@ -204,7 +204,7 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `9568320 no signature file`                       | 直接装了未签名包，先签名                                                                                    |
 | `代码签名验证失败，请确保签名时 signCode 为 true` | 用第三方一键工具重签时没写原生库的代码签名。本包带 7 个原生库（含 `libelectron.so`），纯 ArkTS 应用不会踩到 |
-| `9568289 ... grant request permissions failed`    | Profile 的 `allowed-acls` 少了包内受限权限，按上表重新生成对应签名组的材料                                   |
+| `9568289 ... grant request permissions failed`    | Profile 的 `allowed-acls` 少了包内受限权限，按上表重新生成对应签名组的材料                                  |
 | `9568393 verify code signature failed`            | 手工解压重打包把原生库签名弄坏了。**别手工改包**，直接对原始 HAP 签名                                       |
 
 小白调试助手、hotkit 这类一键安装工具目前装不了本包：它们的重签实现不写原生库代码签名，自动
@@ -250,7 +250,7 @@ hdc shell "hilog -G 16M" && hdc shell "hilog -x -T Electron" # 应用日志（ma
 
 ### 推迟实现（`defer/`）
 
-| 主题                                     | 文档                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------- |
-| 虚拟屏 / 虚拟桌面的不采用理由与重启条件  | [defer-01 虚拟屏与虚拟桌面](specs/ohos-port/defer/defer-01-虚拟屏与虚拟桌面.md) |
+| 主题                                     | 文档                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------- |
+| 虚拟屏 / 虚拟桌面的不采用理由与重启条件  | [defer-01 虚拟屏与虚拟桌面](specs/ohos-port/defer/defer-01-虚拟屏与虚拟桌面.md)     |
 | 预装工具与文档环境：不做的理由、重启条件 | [defer-02 预装工具与文档环境](specs/ohos-port/defer/defer-02-预装工具与文档环境.md) |
