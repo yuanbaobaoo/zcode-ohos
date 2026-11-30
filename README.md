@@ -44,7 +44,7 @@ pnpm ohos:release            # 正式发布（固定 production）：默认 defa
 ```
 
 版本只在仓库根 `package.json` 里维护：`version` 是 zcode core（随上游同步），`ohos.patch` 是 OHOS
-补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch6` / `ZCode-4.0.0-patch6-…`；
+补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch7` / `ZCode-4.0.0-patch7-…`；
 `pnpm ohos:run` 用同一来源加 `-dev`，都不改 package.json。默认后端环境也不在构建脚本里——
 `ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle -- --env test`。
 发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后执行 `pnpm ohos:release`（默认 `default` 组无材料时出未签名包）。细节见

@@ -513,12 +513,11 @@ async function main() {
   if (!skipAgent) {
     log("agent", "building desktop agent bundle (zcode.cjs)");
     run("node scripts/build-desktop-agent-cli.mjs", repoRoot);
-    // 为 zcode.cjs 生成 Node 20 兼容 preload（spec 03）；esbuild 用 JS 入口，避免 Windows .bin。
+    // 为 zcode.cjs 生成 Node 20 兼容 preload（spec 03）；走 pnpm 的 .bin，Windows 由 shell 解析 .cmd。
     const agentDistDir = join(repoRoot, "apps/zcode-cli/packages/cli/dist");
-    const esbuildBin = join(repoRoot, "node_modules", "esbuild", "bin", "esbuild");
+    const esbuildBin = join(repoRoot, "node_modules", ".bin", "esbuild");
     run(
       [
-        JSON.stringify(process.execPath),
         JSON.stringify(esbuildBin),
         JSON.stringify(join(repoRoot, "packages/shared/src/ohosNodeCompatPreload.ts")),
         "--bundle",

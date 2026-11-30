@@ -22,9 +22,9 @@ macOS / Linux / Windows 三个平台的开发者流程完全一致：`pnpm insta
 
 | 场景                                | versionName                 | versionCode   | 产物名                                          |
 | ----------------------------------- | --------------------------- | ------------- | ----------------------------------------------- |
-| `ohos:bundle`（release），patch = 6 | `4.0.0-ohos-patch6`         | 40,000,506    | `ZCode-4.0.0-patch6-ohos-arm64-unsigned.hap`    |
+| `ohos:bundle`（release），patch = 7 | `4.0.0-ohos-patch7`         | 40,000,507    | `ZCode-4.0.0-patch7-ohos-arm64-unsigned.hap`    |
 | `ohos:bundle`（release），patch = 0 | `4.0.0`（基线，不带补丁号） | 40,000,000    | `ZCode-4.0.0-ohos-arm64-unsigned.hap`           |
-| `ohos:run`（dev）                   | `4.0.0-ohos-patch6-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
+| `ohos:run`（dev）                   | `4.0.0-ohos-patch7-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
 
 `pnpm ohos:bundle` 默认就是正式包：`ohos:bundle` 这行脚本在 `package.json` 里自带 `--env production`，
 构建脚本本身不写任何默认环境。要打测试后端的包：
