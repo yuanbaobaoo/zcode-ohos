@@ -225,21 +225,32 @@ hdc shell "hilog -G 16M" && hdc shell "hilog -x -T Electron" # 应用日志（ma
 
 ## 深入阅读
 
-移植规格按状态分三个目录：`specs/ohos-port/impl/`（已实现，按功能模块）、`specs/ohos-port/plan/`（已规划·待实现）、`specs/ohos-port/defer/`（已规划·推迟实现）。放置与命名规则见 [specs/ohos-port/README.md](specs/ohos-port/README.md)。
+移植规格按状态分三个目录：`specs/ohos-port/impl/`（已实现，按功能模块）、`specs/ohos-port/plan/`（已规划·待实现）、`specs/ohos-port/defer/`（已规划·推迟实现）。放置与命名规则见 [specs/ohos-port/README.md](specs/ohos-port/README.md)；跨模块总览见 [summary-01 上游能力与鸿蒙新增](specs/ohos-port/summary/summary-01-上游能力与鸿蒙新增.md)。
 
-| 主题                                                                   | 文档                                                                                                                              |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| 移植入口：目录规则、索引、关键决策与阅读顺序                           | [specs/ohos-port/README.md](specs/ohos-port/README.md)                                                                            |
-| 环境要求、构建 / 热推命令、常见坑                                      | [impl-01 构建与打包](specs/ohos-port/impl/impl-01-构建与打包.md)                                                                  |
-| 版本号、更新检查、About/帮助菜单定制                                   | [impl-02 版本发布与更新](specs/ohos-port/impl/impl-02-版本发布与更新.md)                                                          |
-| 进程模型、22 个适配点、终端 broker、shell env                          | [impl-03 运行时与终端](specs/ohos-port/impl/impl-03-运行时与终端.md)                                                              |
-| 平台事实：权限 / V8 ABI / 沙箱约束 / 文件授权 / 凭据（改适配层前必读） | [impl-04 权限、文件与凭据](specs/ohos-port/impl/impl-04-权限文件与凭据.md)                                                        |
-| 模拟器渲染降级、系统栏主题、真机性能基线                               | [impl-05 显示、主题与性能](specs/ohos-port/impl/impl-05-显示主题与性能.md)                                                        |
-| 电脑控制：真屏 CUA、工具面与链路排查                                   | [impl-06 本机电脑控制](specs/ohos-port/impl/impl-06-本机电脑控制.md)                                                              |
-| 设备通道：随包 hdc-direct、devecocli 拦截、内置 skill                  | [impl-07 设备通道与调试](specs/ohos-port/impl/impl-07-设备通道与调试.md)                                                          |
-| 开发包身份与独立数据根                                                 | [impl-08 开发包与数据根](specs/ohos-port/impl/impl-08-开发包与数据根.md)                                                          |
-| 投送与语音输入                                                         | [impl-09 投送与语音输入](specs/ohos-port/impl/impl-09-投送与语音输入.md)                                                          |
-| 功能可用性清单（A/B/C）与鸿蒙新增能力                                  | [summary-01 上游能力与鸿蒙新增](specs/ohos-port/summary/summary-01-上游能力与鸿蒙新增.md)                                         |
-| 治理：单控制通道、15 条不变量、禁止恢复清单                            | [impl-11 平台适配治理与不变量](specs/ohos-port/impl/impl-11-平台适配治理与不变量.md)                                              |
-| 接下来要做的：交付加固、能力收尾、遗留问题、待验证项                   | [plan-01 待实施与路线图](specs/ohos-port/plan/plan-01-待实施与路线图.md)                                                          |
-| 推迟的方案：虚拟屏/虚拟桌面、预装工具与文档环境                        | [defer-01](specs/ohos-port/defer/defer-01-虚拟屏与虚拟桌面.md) / [defer-02](specs/ohos-port/defer/defer-02-预装工具与文档环境.md) |
+### 已实现（`impl/`）
+
+| 主题                                                                   | 文档                                                                                 |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 环境要求、构建 / 热推命令、常见坑                                      | [impl-01 构建与打包](specs/ohos-port/impl/impl-01-构建与打包.md)                     |
+| 版本号、更新检查、About/帮助菜单定制                                   | [impl-02 版本发布与更新](specs/ohos-port/impl/impl-02-版本发布与更新.md)             |
+| 进程模型、22 个适配点、终端 broker、shell env                          | [impl-03 运行时与终端](specs/ohos-port/impl/impl-03-运行时与终端.md)                 |
+| 平台事实：权限 / V8 ABI / 沙箱约束 / 文件授权 / 凭据（改适配层前必读） | [impl-04 权限、文件与凭据](specs/ohos-port/impl/impl-04-权限文件与凭据.md)           |
+| 模拟器渲染降级、系统栏主题、真机性能基线                               | [impl-05 显示、主题与性能](specs/ohos-port/impl/impl-05-显示主题与性能.md)           |
+| 电脑控制：真屏 CUA、工具面与链路排查                                   | [impl-06 本机电脑控制](specs/ohos-port/impl/impl-06-本机电脑控制.md)                 |
+| 设备通道：随包 hdc-direct、devecocli 拦截、内置 skill                  | [impl-07 设备通道与调试](specs/ohos-port/impl/impl-07-设备通道与调试.md)             |
+| 开发包身份与独立数据根                                                 | [impl-08 开发包与数据根](specs/ohos-port/impl/impl-08-开发包与数据根.md)             |
+| 投送与语音输入                                                         | [impl-09 投送与语音输入](specs/ohos-port/impl/impl-09-投送与语音输入.md)             |
+| 治理：单控制通道、15 条不变量、禁止恢复清单                            | [impl-11 平台适配治理与不变量](specs/ohos-port/impl/impl-11-平台适配治理与不变量.md) |
+
+### 待实施（`plan/`）
+
+| 主题                                   | 文档                                                                     |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| 交付加固、能力收尾、遗留问题、待验证项 | [plan-01 待实施与路线图](specs/ohos-port/plan/plan-01-待实施与路线图.md) |
+
+### 推迟实现（`defer/`）
+
+| 主题                                     | 文档                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------- |
+| 虚拟屏 / 虚拟桌面的不采用理由与重启条件  | [defer-01 虚拟屏与虚拟桌面](specs/ohos-port/defer/defer-01-虚拟屏与虚拟桌面.md) |
+| 预装工具与文档环境：不做的理由、重启条件 | [defer-02 预装工具与文档环境](specs/ohos-port/defer/defer-02-预装工具与文档环境.md) |
