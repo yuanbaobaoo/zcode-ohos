@@ -214,7 +214,7 @@ export async function main({
     }
   }
 
-  log(`${label} 构建输入已齐：pnpm ohos:run / pnpm ohos:bundle 可直接运行`);
+  log(`${label} 构建输入已齐：pnpm ohos:bundle / ohos:sign / ohos:run 可直接运行`);
   return 0;
 }
 

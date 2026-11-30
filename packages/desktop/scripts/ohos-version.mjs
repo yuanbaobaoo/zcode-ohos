@@ -2,7 +2,7 @@
 // ohos.patch（OHOS 补丁序号）。构建不读 git tag；tag 只作为发布标签（specs/ohos-port/impl/impl-02）。
 // 脚本无法 import TS，编码规则镜像 shared/ohosReleaseVersion.ts。
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -135,6 +135,31 @@ export function readOhosBundleName(ohosRoot) {
 }
 
 /**
+ * 临时把 AppScope/app.json5 的 bundleName 换成 name，执行 action 后还原。
+ * devecocli 与 hqf 的 patch.json 都只认这里的 bundleName（spec 01）。
+ */
+export function withAppBundleName(ohosRoot, name, action) {
+  const appJsonPath = join(ohosRoot, "AppScope/app.json5");
+  const original = readFileSync(appJsonPath, "utf-8");
+  const releaseBundleName = readOhosBundleName(ohosRoot);
+  const from = `bundleName: "${releaseBundleName}"`;
+  if (!original.includes(from)) {
+    throw new Error(`AppScope/app.json5 中未找到 ${from}（可能上次生成被中断，先重跑构建自愈）`);
+  }
+  const keepAlive = () => {};
+  process.on("SIGINT", keepAlive);
+  process.on("SIGTERM", keepAlive);
+  writeFileSync(appJsonPath, original.replace(from, `bundleName: "${name}"`), "utf-8");
+  try {
+    return action();
+  } finally {
+    writeFileSync(appJsonPath, original, "utf-8");
+    process.off("SIGINT", keepAlive);
+    process.off("SIGTERM", keepAlive);
+  }
+}
+
+/**
  * 从 AppScope/app.template.json5 生成 AppScope/app.json5（占位符替换，模板保持合法 JSON5）。
  * 版本由调用方给：`ohos:bundle` 传 package.json 派生身份，`ohos:run` 传同源的 `-dev` 版本，
  * 本函数不猜版本（历史上"拿不到 tag 就写 0.0.0-dev"让本地正式包的版本与文件名对不上）。
@@ -151,7 +176,9 @@ export function ensureOhosAppJson5(ohosRoot, { versionName, versionCode, log } =
   const generated = readFileSync(templatePath, "utf-8")
     .replace('"__OHOS_VERSION_NAME__"', JSON.stringify(versionName))
     .replace('"__OHOS_VERSION_CODE__"', String(versionCode));
-  writeFileSync(outputPath, generated, "utf-8");
+  // 内容未变不写盘：bundle 与 sign 前后各调一次，改写会刷新 mtime 并打掉 hvigor 增量。
+  const current = existsSync(outputPath) ? readFileSync(outputPath, "utf-8") : null;
+  if (current !== generated) writeFileSync(outputPath, generated, "utf-8");
   log?.(`AppScope/app.json5 versionName=${versionName} versionCode=${versionCode}`);
   return { versionName, versionCode };
 }

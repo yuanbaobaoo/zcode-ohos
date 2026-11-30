@@ -145,9 +145,11 @@ specs/ohos-port/
 
 ```bash
 pnpm ohos:setup            # 备齐三类构建输入（CLT / Electron 运行时 / 原生编译输入）
-pnpm ohos:bundle           # 打包（未签名 HAP）
-pnpm ohos:run              # 部署到设备（全量 ~30s；--hqf 增量 ~8s）
+pnpm ohos:bundle           # 打包（未签名正式包，product=release）
+pnpm ohos:sign             # 签名（默认 dev 包；正式包 --product release --signing release）
+pnpm ohos:run              # bundle(dev) → sign(dev) → 部署（全量 ~30s；--hqf 增量 ~8s）
 pnpm ohos:run -- --build   # 全量重建（desktop + agent bundle）后部署
+pnpm ohos:release          # 正式发布入口（默认 default 组；无材料则跳过签名）
 pnpm typecheck && pnpm lint && pnpm architecture:check -- --changed
 ```
 

@@ -2129,6 +2129,17 @@ exceptions:
     paths:
       - packages/desktop/scripts/ohos-bundle-options.mjs
     reason: OHOS 打包参数解析的纯函数实现（pnpm ohos:bundle 的 --env 与 build-ohos 透传开关）：把命令行参数翻译成构建环境（ZCODE_ENV），供 bundle-ohos.mjs 与工程用例共用；默认环境由 package.json 的 ohos:bundle 脚本给出，版本唯一来源是 package.json。只做参数解析、不承载业务语义，接管 desktop scripts 目录不在本次范围内。
+  - id: ohos-signing-pipeline
+    rule: unmanaged-new-file
+    paths:
+      - packages/desktop/scripts/ohos-build-profile.mjs
+      - packages/desktop/scripts/ohos-cli.mjs
+      - packages/desktop/scripts/ohos-product.mjs
+      - packages/desktop/scripts/ohos-signing.mjs
+      - packages/desktop/scripts/ohos-hqf.mjs
+      - packages/desktop/scripts/sign-ohos.mjs
+      - packages/desktop/scripts/release-ohos.mjs
+    reason: OHOS 构建链的四个命令入口与共享模块（specs/ohos-port/impl/impl-01）：build-profile 文本幂等补齐、product 身份/产物路径推导、签名选组与 dev 材料生成（devecocli）、hqf 增量热推、sign/release 入口。只做工具链编排与参数解析，不承载业务语义；接管 desktop scripts 目录不在本次范围内。
   - id: ohos-device-profile-reader
     rule: unmanaged-new-file
     paths:

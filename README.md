@@ -37,8 +37,10 @@
 pnpm install                 # 装依赖；只判断三类构建输入是否就绪，不下载、不改文件
 pnpm ohos:setup              # 构建前跑一次：备齐 CLT（约 2.1–2.7GB）、运行时（368MB）、原生输入（13MB）
 pnpm ohos:check              # 可选：同一套判断，缺任一输入时退出 1（CI / 预检用）
-pnpm ohos:run                # 开发：dev HAP 装到所有已连接设备并启动（约 30s，独立包名 ZCode-dev，与正式包共存）
-pnpm ohos:bundle             # 打包：正式包（production 后端），版本取自 package.json
+pnpm ohos:run                # 开发：bundle(dev) → sign(dev) → 装机启动（约 30s，独立包名 ZCode-dev）
+pnpm ohos:bundle             # 打包：未签名正式包（product=release，production 后端）
+pnpm ohos:sign               # 签名：默认签 dev 包；正式包用 --product release --signing release
+pnpm ohos:release            # 正式发布（固定 production）：默认 default 组，无材料跳过签名
 ```
 
 版本只在仓库根 `package.json` 里维护：`version` 是 zcode core（随上游同步），`ohos.patch` 是 OHOS
@@ -103,22 +105,27 @@ Electron 运行时从 [GitHub Release tools](https://github.com/yuanbaobaoo/zcod
 的 `electron-ohos-v40.0.1.20260928.2.zip` 取（华为官方原包内容）。要换源设
 `ZCODE_OHOS_ELECTRON_URL`，同样可以写进 `.env`。
 
-## 打包 HAP（未签名，开箱可构建）
+## 打包与签名 HAP（开箱可构建）
 
 ```bash
-pnpm ohos:bundle     # = pnpm bundle:desktop -- --os ohos --env production（版本取自 package.json）
+pnpm ohos:bundle                                        # 未签名正式包 → packages/desktop/dist/
+pnpm ohos:bundle -- --product dev                       # 未签名 dev 包（留在 ohos/entry/build/dev/）
+pnpm ohos:sign -- --product release --signing release   # 用自备材料签正式包
 ```
 
-- 产物：`packages/desktop/dist/ZCode-<core>-patch<N>-ohos-arm64-unsigned.hap`（`ohos.patch = 0` 时是
+- `ohos:bundle` 只出未签名包：hvigor 用 `-p properties.enableSignTask=false` 关掉签名。产物是
+  `packages/desktop/dist/ZCode-<core>-patch<N>-ohos-arm64-unsigned.hap`（`ohos.patch = 0` 时是
   `ZCode-<core>-ohos-arm64-unsigned.hap`），包内 `versionName` 是 `<core>-ohos-patch<N>`；版本段来自
-  `package.json` 的 `version` + `ohos.patch`（发版 tag 同样由这两个字段派生）。没有签名材料也能构建：
-  `build-profile.json5` 缺失时会自动从模板复制，hvigor 自己跳过签名。
-- 本机有 debug 签名材料时，额外产出同名已签名版（材料怎么填见
-  [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 里的注释，
-  权限要求见[自行签名安装](#自行签名安装权限提示)）。
+  `package.json` 的 `version` + `ohos.patch`（发版 tag 同样由这两个字段派生）。`build-profile.json5`
+  缺失时会自动从模板复制并按 product 补齐条目。
+- `ohos:sign` 再跑一次 `assembleHap`，命中增量后只重跑 SignHap（实测约 4s）。签名组与材料见[签名](#签名)；
+  dev 组由 devecocli 生成，正式组由使用者自备（权限要求见[自行签名安装](#自行签名安装权限提示)）。
+- 产物路径按 product 分：release 是 `entry/build/release/outputs/release/zcode-release-{signed|unsigned}.hap`，
+  dev 是 `entry/build/dev/outputs/dev/zcode-dev-{signed|unsigned}.hap`。
 - 内部流程：desktop 生产构建（tsup / vite，node20 兼容）→ 组装 resfile（含 io_uring 补丁，纯 Node）
-  → 清 hvigor 缓存 → `assembleHap` → 落到 dist。
-- 安装：`hdc install -r <hap>`；或者推 `v<versionName>` tag 交给 CI 出包发 Release（CI 从 `package.json` 读版本）。
+  → 清 hvigor 缓存 → `assembleHap`（关签名）→ 落到 dist。
+- 安装：`pnpm ohos:sign` 后 `hdc install -r <signed hap>`；或者推 `v<versionName>` tag 交给 CI 出未签名包发 Release
+  （CI 从 `package.json` 读版本）。
 
 ## 开发部署到鸿蒙 PC
 
@@ -134,6 +141,7 @@ pnpm ohos:bundle     # = pnpm bundle:desktop -- --os ohos --env production（版
 | `pnpm ohos:run -- --build`             | 连 JS 生产构建一起（改了 TS / React 源码，约 60s 全闭环） |
 | `pnpm ohos:run -- --build --agent`     | 再把 Agent bundle（`apps/zcode-cli`）一起重建             |
 | `pnpm ohos:run -- --device <sn>`       | 只部署到指定设备                                          |
+| `pnpm ohos:run -- --signing <name>`    | 用指定签名组（默认 `dev`，dev 证书可换组）                 |
 | `pnpm ohos:run -- --hqf --device <sn>` | 增量热推，见下                                            |
 
 **增量热推**（可选，约 8s）：`--hqf` 拿 resfile 的 hash 与设备上的基线比对，小改动（≤200 个文件、
@@ -172,15 +180,23 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 
 前两项是应用能跑起来的底线，**不要为了绕过安装限制删掉它们**——删了也照样卡在其余受限权限上。
 
-### dev 装机签名（正式 HAP 不签名）
+### 签名
 
-正式 HAP 一律按未签名产出，签名由使用者自己处理；本仓库只保证 `pnpm ohos:run` 装出来的 dev 包
-能装上。两种做法：
+`pnpm ohos:bundle` 只出未签名 HAP；`pnpm ohos:sign` 负责签名（hvigor 的 SignHap）。签名组在
+`build-profile.json5` 的 `signingConfigs[]` 里，product 的 `signingConfig` 选组；材料与密码由使用者维护。
 
-| 方式              | 步骤                                                                                                                                                            | 说明                                                                                                                                                                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| devecocli（推荐） | 在 `packages/desktop/ohos/` 下执行 `devecocli auth login`（浏览器登录华为账号，一次性），再执行 `devecocli signature generate --product dev`                    | 自动申请带上述 ACL 的调试 Profile，并写好 `build-profile.json5` 的 `dev` 条目。`ohos:run` 用的就是独立的 `dev` product（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [impl-08](specs/ohos-port/impl/impl-08-开发包与数据根.md)），发现签名缺失会自动调它生成 |
-| AGC 手动          | 申请调试证书与 Profile 时勾上受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `dev` 条目材料 | 正式 HAP 若要自己签名，同样按模板填，不在本仓库维护范围                                                                                                                                                                                                   |
+| 签名组    | 谁生成                                                                                          | 用途                                                                                                                       |
+| --------- | ----------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `dev`     | devecocli（`devecocli auth login` → `signature generate --product dev`）                        | `ohos:run` 的 dev 包（包名 `…zcode.dev`、桌面名 `ZCode-dev`，见 [impl-08](specs/ohos-port/impl/impl-08-开发包与数据根.md)）；材料缺失/过期时 `ohos:sign` 自动生成 |
+| `release` | 使用者自备：AGC 申请调试证书与 Profile 时勾上下列受限权限（ACL），再按 [`build-profile.template.json5`](packages/desktop/ohos/build-profile.template.json5) 的注释填 `release` 条目 | `pnpm ohos:release -- --signing release` / 正式包签名                                                                       |
+| 其它      | 使用者自备                                                                                      | `pnpm ohos:sign -- --product <p> --signing <name>`                                                                          |
+
+- `storePassword` / `keyPassword` 必须是 DevEco/devecocli 生成的加密串（依赖 storeFile 同级的
+  `material/` 目录），不能手写明文。
+- Profile 与包名强绑定：dev 用 `….zcode.dev`、正式用 `…zcode`，不一致会停在 SignHap（00303074）。
+- `ohos:release` 固定 production、只使用 `release` product（不产出 dev 包）。
+- CI 跑 `pnpm ohos:release`，默认签名组 `default`（没有材料时跳过签名、只发未签名包）；
+  配好 `signingConfigs.release` 后，把仓库 Variables 的 `OHOS_SIGNING_GROUP` 设为 `release`，CI 即产出签名包。
 
 ### 报错对照
 
@@ -188,7 +204,7 @@ Release 里的 HAP 是未签名的，得自己签名才能装。包内申请了 
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `9568320 no signature file`                       | 直接装了未签名包，先签名                                                                                    |
 | `代码签名验证失败，请确保签名时 signCode 为 true` | 用第三方一键工具重签时没写原生库的代码签名。本包带 7 个原生库（含 `libelectron.so`），纯 ArkTS 应用不会踩到 |
-| `9568289 ... grant request permissions failed`    | Profile 的 `allowed-acls` 少了包内受限权限，用上面两种方式重新生成签名材料                                  |
+| `9568289 ... grant request permissions failed`    | Profile 的 `allowed-acls` 少了包内受限权限，按上表重新生成对应签名组的材料                                   |
 | `9568393 verify code signature failed`            | 手工解压重打包把原生库签名弄坏了。**别手工改包**，直接对原始 HAP 签名                                       |
 
 小白调试助手、hotkit 这类一键安装工具目前装不了本包：它们的重签实现不写原生库代码签名，自动

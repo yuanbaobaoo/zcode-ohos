@@ -18,6 +18,21 @@
         // signingConfig: 'default',  // 有签名材料时取消注释（指向下方 signingConfigs[].name）
       },
       {
+        // 正式身份（ohos:bundle 默认 product）：包名沿用 AppScope/app.template.json5。
+        // signingConfig 指向下方 signingConfigs 里的 release 组；材料由用户维护，
+        // 组不存在时 hvigor 只跳过签名（产物仍是 unsigned）。
+        name: 'release',
+        signingConfig: 'release',
+        compatibleSdkVersion: '6.0.2(22)',
+        targetSdkVersion: '26.0.0',
+        runtimeOS: 'HarmonyOS',
+        buildOption: {
+          nativeLib: {
+            collectAllLibs: true,
+          },
+        },
+      },
+      {
         // 开发身份（ohos:run）：包名派生自 AppScope/app.template.json5 + .dev，
         // label 只影响设置页名称；桌面名由 entry 的 dev target 覆盖 ability label。
         // signingConfig 由 devecocli signature generate --product dev 回填，见 impl-08。
@@ -73,12 +88,22 @@
           ],
         },
         {
+          name: 'release',
+          applyToProducts: [
+            'release',
+          ],
+        },
+        {
           name: 'dev',
           applyToProducts: [
             'dev',
           ],
         },
       ],
+    },
+    {
+      name: 'cua',
+      srcPath: './cua',
     },
     {
       name: 'web_engine',

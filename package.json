@@ -4,9 +4,6 @@
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
-  "ohos": {
-    "patch": 4
-  },
   "imports": {
     "#libreoffice/*": "./scripts/preinstalled-tools/libreoffice/*.mjs",
     "#preinstalled-common/*": "./scripts/preinstalled-tools/common/*.mjs",
@@ -35,6 +32,8 @@
     "ohos:check": "node scripts/ohos-env-setup.mjs --check",
     "ohos:run": "node packages/desktop/scripts/dev-ohos.mjs",
     "ohos:bundle": "pnpm bundle:desktop -- --os ohos --env production",
+    "ohos:sign": "node packages/desktop/scripts/sign-ohos.mjs",
+    "ohos:release": "node packages/desktop/scripts/release-ohos.mjs",
     "prepare:desktop-runtime": "pnpm --filter @zcode/desktop prepare:runtime-assets",
     "dep:graph": "node scripts/dependency-graph.mjs",
     "dep:refs": "node scripts/dep-refs.mjs",
@@ -161,5 +160,8 @@
       "@extend-ai/react-xlsx@0.16.0": "patches/@extend-ai__react-xlsx@0.16.0.patch",
       "@radix-ui/react-menu@2.1.16": "patches/@radix-ui__react-menu@2.1.16.patch"
     }
+  },
+  "ohos": {
+    "patch": 4
   }
 }

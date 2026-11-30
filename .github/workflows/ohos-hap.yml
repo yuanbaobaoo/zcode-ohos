@@ -20,9 +20,13 @@ env:
 
 jobs:
   build:
-    name: Build unsigned HAP
+    name: Build HAP (unsigned by default)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      # 签名组：默认 default（没有材料时跳过签名，只出未签名包）；配好 release 组后
+      # 在仓库 Variables 里把 OHOS_SIGNING_GROUP 改成 release，CI 即产出签名包。
+      OHOS_SIGNING_GROUP: ${{ vars.OHOS_SIGNING_GROUP || 'default' }}
     steps:
       - name: Free disk space & install system deps
         run: |
@@ -111,10 +115,10 @@ jobs:
           "$GITHUB_WORKSPACE/packages/desktop/native/ohos-zcode-sqlite/build.sh" /tmp/sqlite-src/sqlite-amalgamation-3530400
           ls -la "$GITHUB_WORKSPACE/packages/desktop/native/ohos-zcode-sqlite/zcode_sqlite.node"
 
-      - name: Bundle OHOS HAP (unsigned)
-        run: pnpm ohos:bundle
+      - name: Build & sign OHOS HAP
+        run: pnpm ohos:release -- --signing "$OHOS_SIGNING_GROUP"
         env:
-          # 版本来自 package.json；ZCODE_ENV 默认 production（bundle 自带），这里只留自动更新开关。
+          # 版本来自 package.json；ZCODE_ENV 默认 production（release 自带），这里只留自动更新开关。
           ZCODE_AUTO_UPDATE: "1"
 
       - name: Generate checksums
@@ -127,6 +131,12 @@ jobs:
             exit 1
           fi
           sha256sum "$ARTIFACT" > sha256.txt
+          # 未签名包始终存在；签名组可用时再补一份签名包的校验和。
+          for f in ZCode-*-ohos-arm64-unsigned.hap ZCode-*-ohos-arm64.hap; do
+            [ -f "$f" ] || continue
+            [ "$f" = "$ARTIFACT" ] && continue
+            sha256sum "$f" >> sha256.txt
+          done
           cat sha256.txt
 
       - name: Upload artifact
@@ -135,6 +145,7 @@ jobs:
           name: ohos-hap-unsigned
           path: |
             packages/desktop/dist/ZCode-*-ohos-arm64-unsigned.hap
+            packages/desktop/dist/ZCode-*-ohos-arm64.hap
             packages/desktop/dist/sha256.txt
           retention-days: 14
 
@@ -144,8 +155,14 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         run: |
           cd packages/desktop/dist
-          cp "$(cat artifact-name.txt)" ZCode-latest-ohos-arm64-unsigned.hap
+          # 未签名包始终存在，保持 README 的 latest 直链可用；签名组可用时再补签名别名。
+          cp ZCode-*-ohos-arm64-unsigned.hap ZCode-latest-ohos-arm64-unsigned.hap
           sha256sum ZCode-latest-ohos-arm64-unsigned.hap >> sha256.txt
+          for f in ZCode-*-ohos-arm64.hap; do
+            [ -f "$f" ] || continue
+            cp "$f" ZCode-latest-ohos-arm64.hap
+            sha256sum ZCode-latest-ohos-arm64.hap >> sha256.txt
+          done
 
       # 同名 tag 重发（一次性迁移）时先删掉旧 Release，避免旧资产/旧说明残留。
       - name: Drop existing release for tag (re-release)
@@ -175,8 +192,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            packages/desktop/dist/ZCode-*-ohos-arm64-unsigned.hap
-            packages/desktop/dist/ZCode-latest-ohos-arm64-unsigned.hap
+            packages/desktop/dist/ZCode-*-ohos-arm64*.hap
             packages/desktop/dist/sha256.txt
           body_path: release-body.md
           generate_release_notes: false

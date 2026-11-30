@@ -3,7 +3,8 @@
 > 状态：已实现 · 本文是三平台（macOS / Linux / Windows）构建、签名与装机的唯一说明
 
 macOS / Linux / Windows 三个平台的开发者流程完全一致：`pnpm install` 装依赖 →
-`pnpm ohos:setup` 备齐三类构建输入 → `pnpm ohos:run` / `pnpm ohos:bundle`。
+`pnpm ohos:setup` 备齐三类构建输入 → `pnpm ohos:bundle`（未签名）/ `pnpm ohos:sign`（签名）/
+`pnpm ohos:run`（dev 装机）/ `pnpm ohos:release`（正式发布，固定 production）。
 构建命令只校验输入，不在构建期下载。
 平台差异只存在于脚本内部（见「Windows 原生构建」），
 不要求开发者按平台换命令、加变量或手工准备工具链。真机接 USB 或网络 hdc 都行。
@@ -19,11 +20,11 @@ macOS / Linux / Windows 三个平台的开发者流程完全一致：`pnpm insta
 }
 ```
 
-| 场景                     | versionName                 | versionCode   | 产物名                                          |
-| ------------------------ | --------------------------- | ------------- | ----------------------------------------------- |
-| `ohos:bundle`，patch = 4 | `4.0.0-ohos-patch4`         | 40,000,504    | `ZCode-4.0.0-patch4-ohos-arm64-unsigned.hap`    |
-| `ohos:bundle`，patch = 0 | `4.0.0`（基线，不带补丁号） | 40,000,000    | `ZCode-4.0.0-ohos-arm64-unsigned.hap`           |
-| `ohos:run`（dev）        | `4.0.0-ohos-patch4-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
+| 场景                                | versionName                 | versionCode   | 产物名                                          |
+| ----------------------------------- | --------------------------- | ------------- | ----------------------------------------------- |
+| `ohos:bundle`（release），patch = 4 | `4.0.0-ohos-patch4`         | 40,000,504    | `ZCode-4.0.0-patch4-ohos-arm64-unsigned.hap`    |
+| `ohos:bundle`（release），patch = 0 | `4.0.0`（基线，不带补丁号） | 40,000,000    | `ZCode-4.0.0-ohos-arm64-unsigned.hap`           |
+| `ohos:run`（dev）                   | `4.0.0-ohos-patch4-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
 
 `pnpm ohos:bundle` 默认就是正式包：`ohos:bundle` 这行脚本在 `package.json` 里自带 `--env production`，
 构建脚本本身不写任何默认环境。要打测试后端的包：
@@ -56,6 +57,19 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 不会悄悄改变产物；但直接 `node packages/desktop/scripts/bundle-ohos.mjs` 时不带 `--env`，
 就跟随环境变量（未设置按 `test` 处理）。
 
+### product 与产物路径
+
+| product   | target    | 包名                          | 产物目录                                    | 用途                                          |
+| --------- | --------- | ----------------------------- | ------------------------------------------- | --------------------------------------------- |
+| `default` | `default` | `AppScope/app.json5` 的正式名 | —                                           | hvigor 校验要求必须存在，命令不使用           |
+| `release` | `release` | 正式名                        | `entry/build/release/outputs/release/`      | 正式包（`ohos:bundle` 的默认 product）        |
+| `dev`     | `dev`     | 正式名 + `.dev`               | `entry/build/dev/outputs/dev/`              | 只服务 `ohos:run`                             |
+
+目录规则是 `<module>/build/<product>/outputs/<target>`，文件名是
+`<module>-<target>-{signed|unsigned}.hap`——hvigor 用 **target 名**拼文件名，不是 product 名。
+product/target 的条目在 `build-profile.template.json5` 与 `entry/build-profile.json5` 里；
+本机 `build-profile.json5` 缺条目时，`ohos:bundle` / `ohos:sign` 构建前幂等补齐。
+
 ## 环境要求
 
 | 项                      | 说明                                                                                                                                                                                                                                                                                                    |
@@ -66,8 +80,8 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 | Electron v40 运行时     | 不入库，由 `pnpm ohos:setup` 取华为官方原包并校验 sha256；构建期只做存在性校验                                                                                                                                                                                                                          |
 | 签名材料                | 可选。没有就只出未签名 HAP，签名方式见下一节                                                                                                                                                                                                                                                            |
 
-构建与打包都不需要 DevEco Studio，也不需要 devecocli 和 python3（devecocli 只在 `ohos:run` 的自动
-签名路径里被调用，见「dev 装机签名」）。
+构建与打包都不需要 DevEco Studio，也不需要 devecocli 和 python3（devecocli 只在 `ohos:sign`
+的 dev 材料生成路径里被调用，见「签名」）。
 
 ### 怎么找到 command-line-tools
 
@@ -179,10 +193,10 @@ CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <�
   打包阶段决定。实测 HAP 的 zip 条目里没有任何 unix 权限位（`bsdtar` 对所有 libs 条目统一显示
   `-rw-rw-r--`），说明执行位本来就不由宿主文件系统决定，Windows 解包不做 `chmod` 不改变打包结果；
   真机上 `utilityProcess` 经它 re-exec 是否正常仍需装机确认。
-- `SignHap`（有签名材料时）在 Windows 上的行为；正式包不签名，不受影响。
+- `ohos:sign` 在 Windows 上的 SignHap 行为：`hvigorw` 经 `cmd.exe` 调用已适配，签名本身未在 Windows 验证。
 - `pnpm ohos:run` 的装机链路：工具解析与 hdc 调用已在 Windows 验证到“设备列表为空”这一步
-  （说明 CLT/hdc 正常、只是没有设备），真机装机与启动未验证。其中 dev 自动签名会 `spawnSync("devecocli")`，
-  npm 全局安装在 Windows 上是 `.cmd` shim，这条调用在 Windows 上未验证（没装 devecocli、也没设备）。
+  （说明 CLT/hdc 正常、只是没有设备），真机装机与启动未验证。其中 `ohos:sign` 的 dev 材料生成会
+  `spawnSync("devecocli")`，npm 全局安装在 Windows 上是 `.cmd` shim，这条调用在 Windows 上未验证。
 
 ### Windows 环境实测记录（2026-11，CLT Windows x64 26.0.0.865）
 
@@ -210,29 +224,36 @@ CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <�
 locales、vulkan。获取入口是 `pnpm ohos:setup`（也可单独跑该脚本）；构建命令只做存在性校验，
 缺了报错指向 `ohos:setup`。想换源用 `ZCODE_OHOS_ELECTRON_URL`。
 
-### dev 装机签名
+### 签名
 
-正式 HAP 一律出未签名包（CI 也一样），签名由使用者自己处理，仓库不维护正式签名材料。下面这些只服务
-`pnpm ohos:run` 的 dev 包——装机必须有签名。
+签名是独立步骤：`pnpm ohos:bundle` 只出未签名 HAP，`pnpm ohos:sign` 负责签名。签名由 hvigor 的
+SignHap 完成，材料来自 `packages/desktop/ohos/build-profile.json5` 的 `app.signingConfigs[]`，
+由 product 的 `signingConfig` 字段选择（本机文件不入库，模板入库）。
 
-- 方式一（AGC 手动）：在 developer.huawei.com 申请 debug 证书和 Profile，把
-  `build-profile.template.json5` 复制成 `packages/desktop/ohos/build-profile.json5`（机器相关，
-  不入库），替换 `signingConfigs.material` 里的 certpath / .p7b / .p12 和密码。没有签名材料时，
-  hvigor 的 SignHap 会自动跳过，只出 `*-unsigned.hap`；`build-profile.json5` 缺失时
-  `bundle-ohos.mjs` 会自动复制模板。
-- 方式二（devecocli 捷径，外部 npm 工具，不是本项目依赖）：在 `packages/desktop/ohos/` 下跑
-  `devecocli auth login`（浏览器登录华为账号，一次性），再跑
-  `devecocli signature generate --product dev`，它会申请含受限 ACL 的 debug 证书，更新
-  `build-profile.json5` 的 `dev` 条目并指向 `~/.ohos/config` 的材料。
+| 签名组        | 谁生成                                      | 用途                                                         |
+| ------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| `dev`         | `devecocli signature generate --product dev` | `ohos:run` 的 dev 包（`….zcode.dev`），按设备 UDID 授权      |
+| `release`     | 用户自备（AGC 申请后填入）                  | `ohos:release` / 正式包                                      |
+| 其它名字      | 用户自备                                    | `ohos:sign -- --product <p> --signing <name>`                |
 
-两个坑要知道：
+- `ohos:sign` 默认 `--product dev --signing dev`；正式包用
+  `pnpm ohos:sign -- --product release --signing release`。
+- dev 材料缺失/过期/未覆盖已连接设备时，`ohos:sign` 自动调 devecocli 生成（前置：已登录、
+  实名、有团队、至少一台设备）；其余组只做存在性校验。`bundle` 不调用 devecocli、不碰设备。
+- build-profile 的 `storePassword` / `keyPassword` 是 DevEco/devecocli 的加密串
+  （AES-128-GCM，密钥来自 storeFile 同级的 `material/` 目录），不能手写明文；材料与密码由
+  用户维护，仓库不代管。
+- Profile 与包名强绑定：`bundle-info.bundle-name` 必须等于 product 的 bundleName，否则 SignHap
+  报 **00303074**，只产出 unsigned。dev 包名由 `AppScope/app.template.json5` 派生（impl-08）。
+- devecocli 读的是 `AppScope/app.json5` 的 bundleName（不认 product 级覆盖），所以生成 dev 签名
+  前后会临时改写再还原。
+- 装机必须有签名：未签名 HAP 装不上（设备报 9568320），`ohos:run` 在 install 前就会失败。
 
-- **Profile 和包名强绑定**。debug Profile 的 `bundle-info.bundle-name` 必须等于被打 product 的
-  bundleName。dev 包的包名是 product `dev` 派生的（`….zcode.dev`，见 [impl-08](impl-08-开发包与数据根.md)）；
-  `ohos:run` 缺签名时会自动调 devecocli 生成（已登录且有设备的前提下），只检查维护 `dev_*.p7b`。
-  包名对不上时 `assembleHap` 停在 SignHap，报 **00303074**，只产出 `*-unsigned.hap`。
-- devecocli 读的是 `AppScope/app.json5` 的 bundleName，不认 product 级覆盖，所以生成 dev 签名前后
-  会临时改写再还原，规则见 [impl-08](impl-08-开发包与数据根.md)。
+`pnpm ohos:release` 固定 production、只使用 `release` product（不产出 dev 包）；
+默认 `--signing default`，该组缺失或材料为空时跳过签名，只产出未签名包；
+显式指定其它组但材料不可用时直接失败。CI 跑
+`pnpm ohos:release -- --signing "$OHOS_SIGNING_GROUP"`，仓库 Variables 的 `OHOS_SIGNING_GROUP`
+默认 `default`（未签名）；配好 `signingConfigs.release` 后把它设为 `release`，CI 即产出签名包。
 
 ### CI 用的工具链
 
@@ -258,7 +279,7 @@ CI 配置在 `.github/workflows/ohos-hap.yml`，要点：
 
 ## 什么进仓库、什么不进
 
-`pnpm install`、`pnpm ohos:run`、`pnpm ohos:bundle` 能生成的产物一律不入库。
+`pnpm install`、`pnpm ohos:bundle`、`pnpm ohos:sign`、`pnpm ohos:run` 能生成的产物一律不入库。
 
 **不入库**
 
@@ -286,37 +307,44 @@ CI 配置在 `.github/workflows/ohos-hap.yml`，要点：
 sqlite 融合源，约 13MB，落到 `.cache/ohos-native/`）。构建命令只校验，缺了会提示先跑它；之后都命中本地。
 
 ```bash
-pnpm ohos:bundle          # 打包，产物落 packages/desktop/dist/（未签名 + 可选签名版）
-pnpm ohos:run             # 默认全量：dev HAP 装到 hdc 能看到的设备并启动（~30s，覆盖已装版本）
-pnpm ohos:run -- --build  # 全量闭环（~120s）：desktop 生产构建 + agent CLI 一起重建
-pnpm ohos:run -- --agent  # 只重建 agent CLI 包（改 apps/zcode-cli 后用）
-pnpm ohos:run -- --hqf    # 增量热推（单设备，要 --device 指定）：签名 hqf → quickfix → 重启（~8s）
-                          # 无基线 / 未安装 / 有删除 / 变更超阈值时自动回退全量
+pnpm ohos:bundle                    # 未签名正式包（product=release）→ packages/desktop/dist/
+pnpm ohos:bundle -- --product dev   # 未签名 dev 包（产物留在 ohos/entry/build/dev/）
+pnpm ohos:sign                      # 签 dev 包（--product dev --signing dev）
+pnpm ohos:sign -- --product release --signing release   # 签正式包
+pnpm ohos:run                       # bundle(dev) → sign(dev) → 装到 hdc 可见设备并启动（~30s）
+pnpm ohos:run -- --build            # 全量闭环（~120s）：desktop 生产构建 + agent CLI 一起重建
+pnpm ohos:run -- --agent            # 只重建 agent CLI 包（改 apps/zcode-cli 后用）
+pnpm ohos:run -- --hqf --device <sn># 增量热推：hqf 打包+签名 → quickfix → 重启（~8s）
+pnpm ohos:release -- --signing release  # 正式发布（固定 production；必须给正式签名组）
 ```
 
-`--build` 必须隐含 agent 重建：glm 默认从 `bundled-agents` 的已有产物 stage，漏掉这一步会把
-`apps/zcode-cli` 的改动静默撤掉（官方插件会整体消失）。
+- `bundle` 用 `-p properties.enableSignTask=false` 关掉 hvigor 签名，只出 `*-unsigned.hap`；
+  `sign` 再跑一次 `assembleHap`，命中增量后只重跑 SignHap（实测 ~4s）。
+- `--hqf` 是 `run` 的增量分支：hqf 的打包与签名在 hvigor 里不可拆（SignHqf 由 signingConfig
+  是否存在决定），实现集中在 `packages/desktop/scripts/ohos-hqf.mjs`；无基线、未安装、有删除、
+  超阈值（200 文件 / 50MB）或 quickfix 失败时自动回退全量。
+- `--build` 必须隐含 agent 重建：glm 默认从 `bundled-agents` 的已有产物 stage，漏掉这一步会把
+  `apps/zcode-cli` 的改动静默撤掉（官方插件会整体消失）。
 
-手动分步（正式身份，product=default）。手动步骤里的 `hvigorw` / `hdc` 取自 `.env` 指向的 CLT
-（`<CLT>/bin/hvigorw`、`<CLT>/sdk/default/openharmony/toolchains/hdc`；Windows 是 `hvigorw.bat` / `hdc.exe`），
-所以先把这两个目录加进 PATH，或直接写绝对路径：
+手动分步（正式身份，product=release）：
 
 ```bash
-node packages/desktop/scripts/build-ohos.mjs              # 构建产物 + 组装 resfile
-cd packages/desktop/ohos && hvigorw assembleHap --mode module -p product=default -p buildMode=debug --no-daemon
-hdc install -r packages/desktop/ohos/entry/build/default/outputs/default/zcode-default-signed.hap
-hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode"
+node packages/desktop/scripts/bundle-ohos.mjs
+cd packages/desktop/ohos && hvigorw assembleHap --mode module -p product=release -p buildMode=debug -p properties.enableSignTask=false --no-daemon
+node packages/desktop/scripts/sign-ohos.mjs --product release --signing release
+hdc install -r packages/desktop/ohos/entry/build/release/outputs/release/zcode-release-signed.hap
 ```
 
-手动分步（开发身份，product=dev，产物名和目录都带 dev，身份表见 [impl-08](impl-08-开发包与数据根.md)）：
+手动分步（开发身份，product=dev，身份表见 [impl-08](impl-08-开发包与数据根.md)）：
 
 ```bash
-cd packages/desktop/ohos && hvigorw assembleHap --mode module -p product=dev -p buildMode=debug --no-daemon
+node packages/desktop/scripts/bundle-ohos.mjs --product dev
+node packages/desktop/scripts/sign-ohos.mjs --product dev --signing dev
 hdc install -r packages/desktop/ohos/entry/build/dev/outputs/dev/zcode-dev-signed.hap
 hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 ```
 
-开发包和正式包可以同机共存。CI 方面：push `v*` tag 会自动构建未签名 HAP 并发到 GitHub Release。
+开发包和正式包可以同机共存。
 
 ## 常见坑
 

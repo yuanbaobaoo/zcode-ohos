@@ -15,7 +15,7 @@
 | 用途             | 命令                                                                                                         |
 | ---------------- | ------------------------------------------------------------------------------------------------------------ |
 | 类型检查         | `pnpm typecheck`                                                                                             |
-| OHOS 构建/运行   | `pnpm ohos:setup`（备齐输入）/ `ohos:check`（缺输入退出 1）/ `ohos:bundle`（打 HAP）/ `ohos:run`（装机启动） |
+| OHOS 构建/运行   | `pnpm ohos:setup`（备齐输入）/ `ohos:check`（缺输入退出 1）/ `ohos:bundle`（未签名 HAP）/ `ohos:sign`（签名）/ `ohos:run`（bundle+sign+装机）/ `ohos:release`（正式发布：默认组无材料则未签名） |
 | Lint             | `pnpm lint` / `pnpm lint:fix`                                                                                |
 | 格式检查         | `pnpm fmt:check`                                                                                             |
 | 桌面开发         | `pnpm dev:desktop`                                                                                           |

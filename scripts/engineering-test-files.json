@@ -1,7 +1,12 @@
 [
   ".agents/skills/zcode-large-task-fixture/scripts/generate-large-task-fixture.test.mjs",
   "packages/desktop/scripts/gen-ui-runtime-assets.test.ts",
+  "packages/desktop/scripts/ohos-build-profile.test.mjs",
+  "packages/desktop/scripts/ohos-cli.test.mjs",
   "packages/desktop/scripts/ohos-dev-identity.test.mjs",
+  "packages/desktop/scripts/ohos-hqf.test.mjs",
+  "packages/desktop/scripts/ohos-product.test.mjs",
+  "packages/desktop/scripts/ohos-signing.test.mjs",
   "packages/desktop/scripts/ohos-version.test.mjs",
   "packages/desktop/scripts/ohos-windows-toolchain.test.mjs",
   "packages/desktop/test/about.test.ts",

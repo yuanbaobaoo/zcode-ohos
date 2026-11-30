@@ -26,10 +26,10 @@ dev 装机与正式包必须能在同一台设备上共存。共用 `bundleName`
 | 桌面/启动器名称（ability label）    | `$string:EntryAbility_label` = `ZCode` | `$string:EntryAbility_label_dev` = `ZCode-dev` |
 | 窗口/任务预览标题（页面 `<title>`） | `ZCode`                                | `ZCode-dev`                                    |
 | 快捷方式 `wants.bundleName`         | 正式包名                               | `io.github.yuanbaobaoo.zcode.dev`              |
-| 签名配置                            | `signingConfigs.default`               | `signingConfigs.dev`                           |
-| product                             | `default`                              | `dev`                                          |
-| 产物目录                            | `entry/build/default/outputs/default/` | `entry/build/dev/outputs/dev/`                 |
-| 产物名                              | `zcode-default-*.hap`                  | `zcode-dev-*.hap`                              |
+| 签名配置                            | `signingConfigs.release`               | `signingConfigs.dev`                           |
+| product / target                    | `release` / `release`                  | `dev` / `dev`                                  |
+| 产物目录                            | `entry/build/release/outputs/release/` | `entry/build/dev/outputs/dev/`                 |
+| 产物名                              | `zcode-release-*.hap`                  | `zcode-dev-*.hap`                              |
 
 规则：
 
@@ -45,9 +45,9 @@ dev 装机与正式包必须能在同一台设备上共存。共用 `bundleName`
 
 #### 项目级 `build-profile.json5`（机器相关，模板入库）
 
-- `app.products` 增 `dev`：`bundleName` = 派生的开发包名、`label` = `$string:app_name_dev`、`signingConfig` = `dev`（由 devecocli 回填）、SDK/`buildOption` 与 `default` 一致。
-- `modules[zcode].targets` 增 `dev`，`applyToProducts: ['dev']`；`default` target 只保留 `default`。一个 product 只能命中一个 target。
-- 本机 `build-profile.json5` 被 gitignore，可能缺 `dev` 条目：`ohos:run` 在构建前把模板里的 `dev` product/target 合并进本机文件；`default` target 的 `applyToProducts` 若含 `dev` 则移除。合并只做增量与纠正，不覆盖 devecocli 回填的 `signingConfig`。
+- `app.products` 有三个身份：`default`（hvigor 校验要求存在，命令不使用）、`release`（正式包，`signingConfig: 'release'`）、`dev`（`bundleName` = 派生的开发包名、`label` = `$string:app_name_dev`、`signingConfig: 'dev'`，由 devecocli 回填）。
+- `modules[zcode].targets` 与 product 一一对应：`default` / `release` / `dev`，各自 `applyToProducts` 只含同名 product。一个 product 只能命中一个 target。
+- 本机 `build-profile.json5` 被 gitignore，可能缺条目：`ohos:bundle` / `ohos:sign` 在构建前把模板里的 product/target 合并进本机文件，并把同一 product 从其它 target 的 `applyToProducts` 移除。合并只做增量与纠正，不覆盖用户/devecocli 回填的 `signingConfig`。
 
 #### 模块级 `entry/build-profile.json5`（入库）
 
@@ -64,28 +64,27 @@ dev 装机与正式包必须能在同一台设备上共存。共用 `bundleName`
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 只维护 dev 一套签名      | 材料在 `~/.ohos/config/dev_<工程目录名>_<hash>=.{cer,p12,p7b}`，由 devecocli 生成。正式 HAP 一律按未签名产出，签名由使用者自己处理，本仓库既不维护也不校验                                                                                                           |
 | 生成签名前的包名临时改写 | `devecocli signature generate --product dev` 读的是 `AppScope/app.json5` 的 bundleName，不认 product 级覆盖。所以生成前把 `app.json5` 的 bundleName **临时**替换为开发包名，结束后无条件还原；万一中断留下残局，下一次 `ensureOhosAppJson5` 会从模板重生成，自动修好 |
-| 什么时候才调 devecocli   | 前置条件：devecocli 已登录、实名、有团队、至少一台设备（AGC 云设备或 hdc 连接）。`ohos:run` 只检查 `dev_*.p7b`，只有材料缺失、包名不符、profile 过期、已连接设备的 UDID 未覆盖时才去调，避免每次构建都跑网络。其它 product 的签名材料不参与判断                      |
+| 什么时候才调 devecocli   | 前置条件：devecocli 已登录、实名、有团队、至少一台设备（AGC 云设备或 hdc 连接）。`ohos:sign --signing dev` 只检查 `dev_*.p7b`，只有材料缺失、包名不符、profile 过期、已连接设备的 UDID 未覆盖时才去调。其它签名组只做存在性校验，不访问 AGC                       |
 | 强制重签                 | `--resign`（权限或 ACL 改过、profile 异常时用）                                                                                                                                                                                                                      |
 
 #### 构建流程（ohos:run）
 
 ```text
-ensureDevSigning()        # 补齐 dev product/target（本机配置）+ 必要时 devecocli
-                          #（临时改 app.json5 → 还原；写回 signingConfig dev）
-build-ohos.mjs            # 与正式包同一套 resfile 组装
-ensureOhosAppJson5()      # 从模板重生成 app.json5（versionName/versionCode + 还原 bundleName）
-hvigorw assembleHap --mode module -p product=dev -p buildMode=debug
+pnpm ohos:bundle --product dev   # 补 dev product/target + resfile 组装 +
+                                 # assembleHap(enableSignTask=false) → zcode-dev-unsigned.hap
+pnpm ohos:sign --product dev     # 必要时 devecocli（临时改 app.json5 → 还原）
+                                 # + product.signingConfig=dev + assembleHap(签名) → zcode-dev-signed.hap
 hdc install -r entry/build/dev/outputs/dev/zcode-dev-signed.hap
 aa force-stop / aa start -b io.github.yuanbaobaoo.zcode.dev
 ```
 
-- dev 装机必须签名：未签名 HAP 装不上，脚本在 install 前就报可行动错误（登录/连接设备/`--resign`）。
-- 正式包路径（`bundle-ohos.mjs`）**保持原样**：仍走 `product=default`、产出未签名 HAP（有本机 signingConfig 时 hvigor 照常签名，属用户本机行为）；本仓库只为 dev 包补齐 `dev` product/target。
+- dev 装机必须签名：未签名 HAP 装不上，`ohos:run` 在 install 前就报可行动错误（登录/连接设备/`--resign`）。
+- 正式包走 `release` product：`pnpm ohos:bundle` 产出未签名 HAP，`pnpm ohos:sign --product release --signing release` 用用户自备的 `signingConfigs.release` 签名；CI 只出未签名包。
 - 窗口标题：桌面窗口标题跟随渲染页 `<title>`（Electron 默认行为），页面加载后会覆盖启动时的
   ability label，导致开发包的 dock/任务预览从 `ZCode-dev` 变回 `ZCode`。`ohos:run` 给
   `build-ohos.mjs` 传 `--dev-identity`，只把 HAP 内组装副本的 `out/renderer/index.html`
   标题设为 `ZCode-dev`（幂等，不碰本地 `out/`）；正式打包不传该开关，标题保持 `ZCode`。
-- `--hqf` 增量：产物目录切到 `entry/build/dev`（target 段随 target 名变为 `dev`）；`bm quickfix` 无 `-b`，依赖 hqf 自身身份，所以安装判定必须先按开发包名确认已安装，否则回落全量。
+- `--hqf` 增量（`run` 专用，实现见 `packages/desktop/scripts/ohos-hqf.mjs`）：产物目录 `entry/build/dev/outputs/dev/`；hqf 的打包与签名在 hvigor 里一步完成；`patch.json` 的 `bundleName` 取自 `AppScope/app.json5`（hvigor 不认 product 级覆盖），所以构建 hqf 期间临时改成开发包名、结束还原；`bm quickfix` 应用时不带 `-b`，依赖 hqf 自身身份，所以先按开发包名确认已安装，否则回落全量。
 - 基线文件按包名分文件（`build/zcode-dev-baseline-<bundle>.json`），开发/正式互不影响无差异时早退。
 
 ### 模块名与升级安装
