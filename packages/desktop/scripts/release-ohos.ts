@@ -5,16 +5,16 @@ import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import process from "node:process";
 
-import { CliError, createLog, fail, parseCli, printHelp, runProcess } from "./ohos-cli.mjs";
-import { applyOhosDotEnv } from "./ohos-env.mjs";
+import { CliError, createLog, fail, parseCli, printHelp, runProcess } from "./ohos-cli.ts";
+import { applyOhosDotEnv } from "./ohos-env.ts";
 import {
   distArtifactName,
   ensureProductProfile,
   OHOS_RELEASE_PRODUCT,
   resolveProductBuild,
-} from "./ohos-product.mjs";
-import { readSigningMaterialState } from "./ohos-signing.mjs";
-import { readOhosReleaseIdentity } from "./ohos-version.mjs";
+} from "./ohos-product.ts";
+import { readSigningMaterialState } from "./ohos-signing.ts";
+import { readOhosReleaseIdentity } from "./ohos-version.ts";
 
 await applyOhosDotEnv();
 
@@ -105,9 +105,9 @@ if (options.skipAgent) bundleArgs.push("--skip-agent");
 const signArgs = ["--product", OHOS_RELEASE_PRODUCT, "--signing", options.signing];
 
 if (options.dryRun) {
-  log("dry-run", `node packages/desktop/scripts/bundle-ohos.mjs ${bundleArgs.join(" ")}`);
+  log("dry-run", `node packages/desktop/scripts/bundle-ohos.ts ${bundleArgs.join(" ")}`);
   if (willSign) {
-    log("dry-run", `node packages/desktop/scripts/sign-ohos.mjs ${signArgs.join(" ")}`);
+    log("dry-run", `node packages/desktop/scripts/sign-ohos.ts ${signArgs.join(" ")}`);
     log("dry-run", `copy ${moduleBuild.hapPath(true)} → dist/${signedName}`);
   } else {
     log("dry-run", `跳过签名；dist/${unsignedName}`);
@@ -115,12 +115,12 @@ if (options.dryRun) {
   process.exit(0);
 }
 
-log("bundle", `bundle-ohos.mjs ${bundleArgs.join(" ")}`);
-const bundle = await runProcess(process.execPath, ["scripts/bundle-ohos.mjs", ...bundleArgs], {
+log("bundle", `bundle-ohos.ts ${bundleArgs.join(" ")}`);
+const bundle = await runProcess(process.execPath, ["scripts/bundle-ohos.ts", ...bundleArgs], {
   cwd: desktopRoot,
   stdio: "inherit",
 });
-if (bundle.status !== 0) fail(PREFIX, "bundle-ohos.mjs 失败（看上方输出）。");
+if (bundle.status !== 0) fail(PREFIX, "bundle-ohos.ts 失败（看上方输出）。");
 
 if (!willSign) {
   const unsignedPath = resolve(distRoot, unsignedName);
@@ -128,12 +128,12 @@ if (!willSign) {
   process.exit(0);
 }
 
-log("sign", `sign-ohos.mjs ${signArgs.join(" ")}`);
-const sign = await runProcess(process.execPath, ["scripts/sign-ohos.mjs", ...signArgs], {
+log("sign", `sign-ohos.ts ${signArgs.join(" ")}`);
+const sign = await runProcess(process.execPath, ["scripts/sign-ohos.ts", ...signArgs], {
   cwd: desktopRoot,
   stdio: "inherit",
 });
-if (sign.status !== 0) fail(PREFIX, "sign-ohos.mjs 失败（看上方输出）。");
+if (sign.status !== 0) fail(PREFIX, "sign-ohos.ts 失败（看上方输出）。");
 
 const signedHap = moduleBuild.hapPath(true);
 await mkdir(distRoot, { recursive: true });

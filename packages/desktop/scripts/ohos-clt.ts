@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-// command-line-tools 的跨平台获取入口：三平台同一套开发者流程——
-// `pnpm install` 之后直接 `pnpm ohos:run` / `pnpm ohos:bundle`，
-// 首次 OHOS 构建时按需下载到 packages/desktop/.cache/ohos-clt/（.gitignore 已覆盖 .cache）。
-//
-// 优先级：DEVECO_CLI_CLT_PATH 或 PATH 反推（CI、已装 DevEco 的机器）> 项目缓存 > 自动下载。
-// 下载源与 CI 相同（GitCode ohos-tools Release v26.0 官方原包分卷），逐分卷校验 sha256 后合并解压，
-// 与 fetch-ohos-runtime.mjs / ohos-native-deps.mjs 同一套路：下载物不入库，取回方式可复现。
+// command-line-tools 获取：已装/缓存优先，缺失时按 sha256 分卷下载（spec 01）。
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -26,27 +20,20 @@ import process from "node:process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
-import {
-  persistOhosDotEnvValue,
-  resolveCltTool,
-  resolveCommandLineToolsRoot,
-} from "./ohos-env.mjs";
+import { persistOhosDotEnvValue, resolveCltTool, resolveCommandLineToolsRoot } from "./ohos-env.ts";
 
 const desktopRoot = resolve(import.meta.dirname, "..");
 
 export const OHOS_CLT_CACHE_ROOT = join(desktopRoot, ".cache", "ohos-clt");
 
-// 缓存落在仓库内，而仓库根 package.json 是 `"type": "module"`；CLT 的 hvigorw.js / pm-cli.js
-// 是 CJS，Node 会按最近的 package.json 决定模块类型，于是把它们当 ESM 解析并报
-// `require is not defined in ES module scope`。在缓存版本目录写一层 CJS 标记即可，
-// 不碰解压出来的 CLT 本体（避免影响其自身脚本对包布局的假设）。
+// 仓库根是 ESM，而 CLT 的 hvigorw.js 是 CJS：缓存目录需写一层 CJS 标记（spec 01）。
 const CLI_CACHE_MANIFEST = Object.freeze({
   name: "ohos-clt-cache",
   private: true,
   type: "commonjs",
 });
 
-function writeCommonJsMarker(versionDir) {
+function writeCommonJsMarker(versionDir: string): void {
   const manifestPath = join(versionDir, "package.json");
   if (existsSync(manifestPath)) return;
   writeFileSync(manifestPath, `${JSON.stringify(CLI_CACHE_MANIFEST, null, 2)}\n`, "utf8");
@@ -100,13 +87,16 @@ const CLT_ARCHIVES = Object.freeze({
   },
 });
 
-function log(message) {
+function log(message: string): void {
   console.log(`[ohos-clt] ${message}`);
 }
 
-export function cltArchivePlan({ platform = process.platform, arch = process.arch } = {}) {
+export function cltArchivePlan({
+  platform = process.platform,
+  arch = process.arch,
+}: { platform?: NodeJS.Platform; arch?: string } = {}) {
   const key = `${platform}-${arch}`;
-  const plan = CLT_ARCHIVES[key];
+  const plan = CLT_ARCHIVES[key as keyof typeof CLT_ARCHIVES];
   return plan
     ? { key, version: plan.version, approxBytes: plan.approxBytes, parts: plan.parts }
     : null;
@@ -116,7 +106,7 @@ export function cltArchivePlan({ platform = process.platform, arch = process.arc
 export function findCachedCommandLineTools({
   cacheRoot = OHOS_CLT_CACHE_ROOT,
   platform = process.platform,
-} = {}) {
+}: { cacheRoot?: string; platform?: NodeJS.Platform } = {}): string | null {
   if (!existsSync(cacheRoot)) return null;
   for (const entry of readdirSync(cacheRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -126,11 +116,11 @@ export function findCachedCommandLineTools({
   return null;
 }
 
-function sha256File(path) {
+function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-async function downloadPart(url, dest, label) {
+async function downloadPart(url: string, dest: string, label: string): Promise<void> {
   log(`下载 ${label}…`);
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) {
@@ -156,7 +146,7 @@ async function downloadPart(url, dest, label) {
 }
 
 // 分卷是字节级拼接（CI 用 `cat` / `copy /b`）；按顺序流式追写，避免把 2GB 读进内存。
-async function joinParts(partPaths, joinedPath) {
+async function joinParts(partPaths: string[], joinedPath: string): Promise<void> {
   rmSync(joinedPath, { force: true });
   copyFileSync(partPaths[0], joinedPath);
   for (const part of partPaths.slice(1)) {
@@ -165,8 +155,9 @@ async function joinParts(partPaths, joinedPath) {
 }
 
 // Windows 自带 bsdtar 能读 zip；POSIX 用 unzip（CI/macOS 均自带）。
-function extractArchiveTo(archivePath, workDir) {
-  const toArg = (value) => (process.platform === "win32" ? value.replaceAll("\\", "/") : value);
+function extractArchiveTo(archivePath: string, workDir: string): void {
+  const toArg = (value: string): string =>
+    process.platform === "win32" ? value.replaceAll("\\", "/") : value;
   const [command, args] =
     process.platform === "win32"
       ? ["tar", ["-xf", toArg(archivePath), "-C", toArg(workDir)]]
@@ -196,6 +187,20 @@ export function requireCommandLineTools({
   );
 }
 
+interface EnsureCommandLineToolsOptions {
+  platform?: NodeJS.Platform;
+  arch?: NodeJS.Architecture;
+  cacheRoot?: string;
+  discover?: () => string | null;
+  plan?: ReturnType<typeof cltArchivePlan>;
+  downloadPartImpl?: typeof downloadPart;
+  joinPartsImpl?: typeof joinParts;
+  extractImpl?: typeof extractArchiveTo;
+  persistImpl?: typeof persistOhosDotEnvValue;
+  log?: (message: string) => void;
+  explicitConfig?: boolean;
+}
+
 export async function ensureCommandLineTools({
   platform = process.platform,
   arch = process.arch,
@@ -210,12 +215,12 @@ export async function ensureCommandLineTools({
   // 显式配置（CI 的 workflow 变量、用户 export 或 .env 已有值）优先，且不回写 .env。
   // 允许注入：用例不该被宿主 ambient env 影响（开发机通常 export 了它）。
   explicitConfig = Boolean(process.env.DEVECO_CLI_CLT_PATH?.trim()),
-} = {}) {
+}: EnsureCommandLineToolsOptions = {}) {
   const hadExplicitConfig = explicitConfig;
 
-  const finish = (root, origin) => {
+  const finish = (root: string, origin: "existing" | "cache" | "download") => {
     // .env 是 CLT 路径的唯一落盘处：解析/下载到之后回写，后续命令直接从 .env 读，
-    // 不再依赖 PATH 或缓存探测。显式配置存在时保持原样，避免改写用户/CI 的选择。
+    // 完成后不依赖 PATH 或缓存探测；显式配置存在时保持原样。
     if (!hadExplicitConfig) {
       try {
         persistImpl("DEVECO_CLI_CLT_PATH", root);
@@ -258,7 +263,7 @@ export async function ensureCommandLineTools({
       `${Math.round(plan.approxBytes / 1024 ** 3)}GB），缓存到 ${versionDir}`,
   );
 
-  const partPaths = [];
+  const partPaths: string[] = [];
   for (const part of plan.parts) {
     const partPath = join(archivesDir, part.name);
     await downloadPartImpl(`${RELEASE_BASE}/${part.name}`, partPath, part.name);

@@ -1,16 +1,7 @@
 #!/usr/bin/env node
-// OHOS 真机 UI 自动化：CDP 通道（应用 web 内容层）。
-//
-// 前置：应用已启动（main 自带 --remote-debugging-port=9229），且已执行
-//   hdc fport tcp:9229 tcp:9229
-// 系统层（弹窗/锁屏/多窗口）用 hdc 的 uitest（或可选外部工具 devecocli ui），
-// 与本脚本互补——CDP 只能看到 web 内容，系统弹窗只能 uitest 点。
-//
-// 用法：ohos-device-cdp.mjs <子命令>（真机 UI 自动化，specs/ohos-port/impl/impl-01）：
-//   elements 枚举可点元素 | eval '<js>' 求值 | click <x> <y> / clicksel <sel> 点击
-//   type '<text>' 键入 | key <key> 单键 | shot [path] 截图 | info 页面摘要
+// OHOS 真机 web 内容层自动化：需先启动应用并 hdc fport tcp:9229（spec 01）。
+// 系统弹窗/锁屏不在 CDP 范围，走 uitest。
 
-import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
@@ -21,7 +12,10 @@ const WebSocket = require(`${fileURLToPath(repoRoot)}/node_modules/ws/index.js`)
 const CDP_BASE = process.env.ZCODE_CDP_BASE ?? "http://127.0.0.1:9229";
 
 async function connect() {
-  const targets = await (await fetch(`${CDP_BASE}/json/list`)).json();
+  const targets = (await (await fetch(`${CDP_BASE}/json/list`)).json()) as Array<{
+    type?: string;
+    webSocketDebuggerUrl?: string;
+  }>;
   const page = targets.find((t) => t.type === "page");
   if (!page) throw new Error("no page target (app not running?)");
   const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -30,18 +24,23 @@ async function connect() {
     ws.once("error", reject);
   });
   let seq = 0;
-  const pending = new Map();
-  ws.on("message", (data) => {
-    const msg = JSON.parse(data);
-    if (msg.id && pending.has(msg.id)) {
-      pending.get(msg.id)(msg);
+  interface CdpMessage {
+    id?: number;
+    error?: { message?: string };
+    result?: unknown;
+  }
+  const pending = new Map<number, (message: CdpMessage) => void>();
+  ws.on("message", (data: unknown) => {
+    const msg = JSON.parse(String(data)) as CdpMessage;
+    if (msg.id !== undefined && pending.has(msg.id)) {
+      pending.get(msg.id)?.(msg);
       pending.delete(msg.id);
     }
   });
-  const send = (method, params = {}) =>
+  const send = (method: string, params: Record<string, unknown> = {}) =>
     new Promise((resolve, reject) => {
       const id = ++seq;
-      pending.set(id, (msg) =>
+      pending.set(id, (msg: CdpMessage) =>
         msg.error ? reject(new Error(`${method}: ${msg.error.message}`)) : resolve(msg.result),
       );
       ws.send(JSON.stringify({ id, method, params }));
@@ -49,7 +48,7 @@ async function connect() {
   return { ws, send };
 }
 
-const KEY_MAP = {
+const KEY_MAP: Record<string, { keyCode: number; key: string; code: string; text?: string }> = {
   Enter: { keyCode: 13, key: "Enter", code: "Enter", text: "\r" },
   Escape: { keyCode: 27, key: "Escape", code: "Escape" },
   Tab: { keyCode: 9, key: "Tab", code: "Tab" },
@@ -59,15 +58,30 @@ const KEY_MAP = {
 async function main() {
   const [cmd, ...args] = process.argv.slice(2);
   if (!cmd) {
-    console.log("usage: device-cdp.mjs <elements|eval|click|clicksel|type|key|shot|info> …");
+    console.log("usage: device-cdp.ts <elements|eval|click|clicksel|type|key|info> …");
+    process.exit(2);
+  }
+  if (cmd === "shot") {
+    console.error(
+      "[device-cdp] shot 已移除：OHOS 的 CDP Page.captureScreenshot 会触发原生 SIGTRAP；" +
+        "CUA 截图走 @ohos.screenshot，调试自测用 hdc shell snapshot_display（spec 06/07/11）。",
+    );
     process.exit(2);
   }
   const { ws, send } = await connect();
-  const evalExpr = async (expression, awaitPromise = false) => {
-    const r = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise });
+  interface EvaluateResponse {
+    result?: { value?: unknown };
+    exceptionDetails?: { exception?: { description?: string } };
+  }
+  const evalExpr = async <T = unknown>(expression: string, awaitPromise = false): Promise<T> => {
+    const r = (await send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise,
+    })) as EvaluateResponse;
     if (r.exceptionDetails)
       throw new Error(r.exceptionDetails.exception?.description ?? "eval failed");
-    return r.result.value;
+    return r.result?.value as T;
   };
 
   try {
@@ -85,7 +99,9 @@ async function main() {
         await evalExpr("document.body.innerText.replace(/\\n+/g, ' | ').slice(0, 200)"),
       );
     } else if (cmd === "elements") {
-      const list = await evalExpr(`(() => {
+      const list = await evalExpr<
+        Array<{ tag: string; text: string; x: number; y: number; w: number; h: number }>
+      >(`(() => {
         const seen = [];
         for (const el of document.querySelectorAll('button, a, [role="button"], input, [tabindex]:not([tabindex="-1"])')) {
           const r = el.getBoundingClientRect();
@@ -111,7 +127,7 @@ async function main() {
       }
       console.log(`clicked (${x},${y})`);
     } else if (cmd === "clicksel") {
-      const center = await evalExpr(`(() => {
+      const center = await evalExpr<{ x: number; y: number } | null>(`(() => {
         const el = document.querySelector(${JSON.stringify(args[0])});
         if (!el) return null;
         el.scrollIntoView({ block: "center" });
@@ -149,12 +165,6 @@ async function main() {
       await send("Input.dispatchKeyEvent", { type: "keyDown", ...vk });
       await send("Input.dispatchKeyEvent", { type: "keyUp", ...vk });
       console.log(`key ${args[0]}`);
-    } else if (cmd === "shot") {
-      await send("Page.enable");
-      const shot = await send("Page.captureScreenshot", { format: "png" });
-      const path = args[0] ?? "/tmp/zcode-cdp.png";
-      writeFileSync(path, Buffer.from(shot.data, "base64"));
-      console.log(`saved ${path}`);
     } else {
       throw new Error(`unknown command: ${cmd}`);
     }

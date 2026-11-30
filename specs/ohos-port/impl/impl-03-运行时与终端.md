@@ -39,7 +39,7 @@ HAP（io.github.yuanbaobaoo.zcode）
 - 约束：syscall 425 一被调用就 SIGSYS，任一进程首次异步文件 IO 触发；host 由 appspawn 拉起，
   不继承 env，没法用 `UV_USE_IO_URING=0` 注入。
 - 做法：构建期给 `libelectron.so` 打 4 字节 ×2 的二进制补丁，禁用 io_uring
-  （`ohos-patch-libelectron.mjs`，按 `UV_USE_IO_URING` 字符串地址反查 adrp/add 引用对做动态锚定，
+  （`ohos-patch-libelectron.ts`，按 `UV_USE_IO_URING` 字符串地址反查 adrp/add 引用对做动态锚定，
   幂等，纯 Node）。
 
 ### 3. 沙箱默认禁 RWX，V8 CodeRange 直接 OOM
@@ -180,7 +180,7 @@ host 引导 ── 有快照：PATH 整体替换 + 用户键覆盖；无快照�
   系统抽取归一化成 `bundle/libs/arm64`。adapter 与 zcode 的候选必须覆盖同一套布局，否则首选
   后端静默落空、装机即崩。
 - 约束二：打包必须双份复制（resfile app 根 + HAP libs）。utility/host 进程的 `.node` require
-  有 loader 重定向到 bundle libs，少了 libs 副本 host 就加载失败；产物缺失时 `build-ohos.mjs`
+  有 loader 重定向到 bundle libs，少了 libs 副本 host 就加载失败；产物缺失时 `build-ohos.ts`
   会先自动编译（build.sh 自带 CLT clang 探测），失败即硬失败——静默 WARN 降级会产出装机必崩的包。
 - 约束三：候选的 `existsSync` 落空要计入最终报错（probed-missing），否则看不到首选后端被跳过。
 

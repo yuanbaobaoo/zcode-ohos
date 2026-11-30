@@ -237,7 +237,7 @@ packages/desktop/src/main/ohos/ohosAssetKeyStore.ts          CredentialKeyStore 
 packages/desktop/src/main/ohos/ohosCredentialBootstrap.ts    凭据 cipher factory（资产库 keyStore 注入）
 packages/desktop/src/main/index.ts                           Main 全局凭据服务用的 cipher（回退/自动重置在此开启）
 packages/desktop/src/main/desktopHostProcess.ts              Host 桥使用的 cipher（同一 factory；Host 不直接访问资产库）
-packages/desktop/scripts/build-ohos.mjs                      自动编译 + 双份复制（app 根 + HAP libs）
+packages/desktop/scripts/build-ohos.ts                      自动编译 + 双份复制（app 根 + HAP libs）
 ```
 
 打包布局与 `zcode_sqlite.node` 一致（impl-03）：`resfile/resources/app/`、`electron/libs/arm64-v8a/`、

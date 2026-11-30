@@ -1,5 +1,5 @@
 // 开发包（dev product）的展示身份：窗口标题与包内身份标记。
-// bundleName/label 的派生与签名在 ohos-product.mjs / ohos-signing.mjs（specs/ohos-port/impl/impl-08）。
+// bundleName/label 的派生与签名在 ohos-product.ts / ohos-signing.ts（specs/ohos-port/impl/impl-08）。
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,18 +7,12 @@ import { join } from "node:path";
 // 用户可见名称后缀（label 与窗口标题）。
 const DEV_NAME_SUFFIX = "-dev";
 
-/**
- * 把打包好的渲染页标题改成开发名（`ZCode` → `ZCode-dev`）。
- *
- * 为什么需要：桌面窗口标题跟随页面的 `<title>`（Electron 默认行为），页面加载完成后会
- * 覆盖启动时的 ability label，导致开发包的 dock/任务预览从 `ZCode-dev` 变回 `ZCode`。
- * 只改 HAP 内组装副本，不碰本地 `out/`；正式打包不带该步骤。
- *
- * @param {string} appDir resfile 里组装好的 app 目录（.../resfile/resources/app）
- * @param {{log?: (message: string) => void}} [options]
- * @returns {boolean} 是否写入
- */
-export function applyDevWindowTitle(appDir, { log } = {}) {
+// 窗口标题会被页面 <title> 覆盖；dev 包在组装副本里改写标题（spec 08）。
+interface DevIdentityOptions {
+  log?: (message: string) => void;
+}
+
+export function applyDevWindowTitle(appDir: string, { log }: DevIdentityOptions = {}): boolean {
   const file = join(appDir, "out", "renderer", "index.html");
   let html;
   try {
@@ -39,15 +33,8 @@ export function applyDevWindowTitle(appDir, { log } = {}) {
   return true;
 }
 
-/**
- * 写开发包身份标记（impl-08）：main 启动时读它决定数据根 `~/.zcode-dev`。
- * 只写 HAP 内组装副本，正式打包不带该步骤；读不到即正式包。
- *
- * @param {string} appDir resfile 里组装好的 app 目录（.../resfile/resources/app）
- * @param {{log?: (message: string) => void}} [options]
- * @returns {boolean} 是否写入
- */
-export function writeDevIdentityMarker(appDir, { log } = {}) {
+// dev 身份标记：main 据此使用 ~/.zcode-dev 数据根（spec 08）。
+export function writeDevIdentityMarker(appDir: string, { log }: DevIdentityOptions = {}): boolean {
   const dir = join(appDir, "config");
   const file = join(dir, "dev-identity.json");
   try {

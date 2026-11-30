@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CliError, parseCli } from "./ohos-cli.mjs";
+import { CliError, parseCli } from "./ohos-cli.ts";
 
 const spec = {
   values: { "--product": "product", "--signing": "signing" },

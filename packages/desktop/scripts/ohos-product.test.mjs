@@ -9,7 +9,7 @@ import {
   ensureProductProfile,
   isDevBundleName,
   resolveProductBuild,
-} from "./ohos-product.mjs";
+} from "./ohos-product.ts";
 
 const fixtures = [];
 afterEach(async () => {

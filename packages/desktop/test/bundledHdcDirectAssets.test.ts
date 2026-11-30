@@ -9,7 +9,7 @@ import {
   isHdcDirectBridgeEnabled,
   resolveHdcDirectPackageRoot,
   stageBundledHdcDirect,
-} from "../scripts/bundled-hdc-direct-assets.mjs";
+} from "../scripts/bundled-hdc-direct-assets.ts";
 
 // 每个用例的临时根目录，afterEach 统一清理
 const roots: string[] = [];

@@ -10,7 +10,7 @@ import {
   readProductBundleName,
   readProductSigningConfig,
   setProductSigningConfig,
-} from "./ohos-build-profile.mjs";
+} from "./ohos-build-profile.ts";
 
 const RELEASE = "io.github.example.app";
 const DEV = `${RELEASE}.dev`;

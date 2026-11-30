@@ -1,0 +1,30 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "allowJs": false,
+    "checkJs": false,
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "ohos-*.ts",
+    "build-ohos.ts",
+    "build-ohos-native.ts",
+    "bundle-ohos.ts",
+    "bundled-hdc-direct-assets.ts",
+    "dev-ohos.ts",
+    "fetch-ohos-runtime.ts",
+    "release-ohos.ts",
+    "sign-ohos.ts",
+    "../../../scripts/ohos-env-setup.ts"
+  ]
+}

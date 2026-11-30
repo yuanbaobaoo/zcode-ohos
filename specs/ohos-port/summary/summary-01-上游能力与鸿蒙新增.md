@@ -127,7 +127,7 @@
 | ---------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
 | `ohos-dev` / `ohos-guide` 内置技能 | 告诉 agent 这台机器是鸿蒙、能用哪些命令、目录与权限怎么理解                              | 上游 agent 对鸿蒙一无所知，容易照着 macOS 的经验做事 | `apps/zcode-cli/packages/bundled-skills/skills/`        |
 | 开发自测的 uitest 豁免             | 调试自己构建的应用时，允许在 `hdc shell` 里用 uitest、snapshot_display                   | 产品级控制只走 CUA，但开发环总得能自己点自己         | impl-07、impl-11                                        |
-| 真机 CDP 自动化                    | 一个脚本连真机页面：枚举元素、求值、点击、截图；9229 给 renderer，9330 给 main inspector | 鸿蒙没有 Chromedriver，上游那套 E2E 跑不了           | `packages/desktop/scripts/ohos-device-cdp.mjs`、impl-01 |
+| 真机 CDP 自动化                    | 一个脚本连真机页面：枚举元素、求值、点击；9229 给 renderer，9330 给 main inspector；截图走 CUA 的 @ohos.screenshot 或调试用 hdc snapshot_display | 鸿蒙没有 Chromedriver，上游那套 E2E 跑不了           | `packages/desktop/scripts/ohos-device-cdp.ts`、impl-01 |
 | 快速迭代环 `ohos:run`              | 改完一键重装；小改动可走 hqf 增量热推                                                    | 鸿蒙装机比桌面上重，全量装一次几十秒                 | impl-01                                                 |
 | 真机渲染性能基线                   | 实测帧率与卡顿的判定口径、可复测步骤                                                     | 上游的性能结论在鸿蒙不成立，得有自己的基线           | impl-05                                                 |
 

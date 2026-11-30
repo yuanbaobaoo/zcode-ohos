@@ -6,14 +6,14 @@ import { copyFile, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises
 import { join, resolve } from "node:path";
 import process from "node:process";
 
-import { isHdcDirectBridgeEnabled } from "./bundled-hdc-direct-assets.mjs";
-import { createLog, fail, pathExists, runProcess } from "./ohos-cli.mjs";
-import { parseOhosBundleOptions, printOhosBundleHelp } from "./ohos-bundle-options.mjs";
-import { applyOhosDotEnv, resolveCltTool, spawnCltTool } from "./ohos-env.mjs";
-import { requireCommandLineTools } from "./ohos-clt.mjs";
-import { requireOhosRuntime } from "./fetch-ohos-runtime.mjs";
-import { distArtifactName, ensureProductProfile, resolveProductBuild } from "./ohos-product.mjs";
-import { ensureOhosAppJson5, readOhosReleaseIdentity } from "./ohos-version.mjs";
+import { isHdcDirectBridgeEnabled } from "./bundled-hdc-direct-assets.ts";
+import { createLog, fail, pathExists, runProcess } from "./ohos-cli.ts";
+import { parseOhosBundleOptions, printOhosBundleHelp } from "./ohos-bundle-options.ts";
+import { applyOhosDotEnv, resolveCltTool, spawnCltTool } from "./ohos-env.ts";
+import { requireCommandLineTools } from "./ohos-clt.ts";
+import { requireOhosRuntime } from "./fetch-ohos-runtime.ts";
+import { distArtifactName, ensureProductProfile, resolveProductBuild } from "./ohos-product.ts";
+import { ensureOhosAppJson5, readOhosReleaseIdentity } from "./ohos-version.ts";
 
 await applyOhosDotEnv();
 
@@ -102,7 +102,7 @@ const childEnv = {
   ZCODE_OHOS_BUILD: "1",
 };
 
-const buildArgs = [];
+const buildArgs: string[] = [];
 if (options.skipBuild) buildArgs.push("--skip-build");
 if (options.skipAgent) buildArgs.push("--skip-agent");
 if (moduleBuild.dev) buildArgs.push("--dev-identity");
@@ -122,7 +122,7 @@ const assembleArgs = [
 ];
 
 if (options.dryRun) {
-  log("dry-run", `node packages/desktop/scripts/build-ohos.mjs ${buildArgs.join(" ")}`);
+  log("dry-run", `node packages/desktop/scripts/build-ohos.ts ${buildArgs.join(" ")}`);
   log("dry-run", `rm -rf packages/desktop/ohos/{.hvigor,entry/build,web_engine/build}`);
   log("dry-run", `ensure AppScope/app.json5 versionName=${moduleBuild.version.versionName}`);
   log("dry-run", `${hvigorw} ${assembleArgs.join(" ")}（cwd=packages/desktop/ohos）`);
@@ -135,13 +135,13 @@ if (options.dryRun) {
   process.exit(0);
 }
 
-log("build", `packages/desktop/scripts/build-ohos.mjs ${buildArgs.join(" ")}`);
-const buildResult = await runProcess(process.execPath, ["scripts/build-ohos.mjs", ...buildArgs], {
+log("build", `packages/desktop/scripts/build-ohos.ts ${buildArgs.join(" ")}`);
+const buildResult = await runProcess(process.execPath, ["scripts/build-ohos.ts", ...buildArgs], {
   cwd: desktopRoot,
   stdio: "inherit",
   env: childEnv,
 });
-if (buildResult.status !== 0) fail(PREFIX, "build-ohos.mjs 失败（看上方输出）。");
+if (buildResult.status !== 0) fail(PREFIX, "build-ohos.ts 失败（看上方输出）。");
 
 const hdcDirectEnabled = isHdcDirectBridgeEnabled();
 const hdcDirectEntry = resolve(

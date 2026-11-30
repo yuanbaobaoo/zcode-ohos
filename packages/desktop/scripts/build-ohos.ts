@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // 组装鸿蒙 HAP 的 resfile（resources/app = out/ + package.json + node_modules 闭包，
-// glm/tools/config 同构映射）。用法：node build-ohos.mjs [--skip-agent|--skip-build]
+// glm/tools/config 同构映射）。用法：node build-ohos.ts [--skip-agent|--skip-build]
 
 import { spawnSync } from "node:child_process";
+import type { Dirent } from "node:fs";
 import {
   copyFileSync,
   cpSync,
@@ -19,12 +20,12 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { collectRuntimeModuleClosureEntries } from "./runtime-dependency-closure.mjs";
 import { runDesktopProductionBuild } from "./run-production-build.mjs";
-import { applyDevWindowTitle, writeDevIdentityMarker } from "./ohos-dev-identity.mjs";
-import { applyOhosDotEnv } from "./ohos-env.mjs";
-import { requireCommandLineTools } from "./ohos-clt.mjs";
+import { applyDevWindowTitle, writeDevIdentityMarker } from "./ohos-dev-identity.ts";
+import { applyOhosDotEnv } from "./ohos-env.ts";
+import { requireCommandLineTools } from "./ohos-clt.ts";
 
 // 工具链变量（DEVECO_CLI_CLT_PATH 等）可来自仓库根 .env/.env.local，真实环境变量优先；
-// 必须在 CLT 根解析之前应用（bundle-ohos.mjs 派发时会带上已应用的变量，此处兜底独立执行）。
+// 必须在 CLT 根解析之前应用（bundle-ohos.ts 派发时会带上已应用的变量，此处兜底独立执行）。
 await applyOhosDotEnv();
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -45,11 +46,11 @@ const ohosReleaseVersion =
 // dev 身份：仅 ohos:run 传入。影响打包进 HAP 的窗口标题（正式打包不传）。
 const devIdentity = args.has("--dev-identity");
 
-function log(step, message) {
+function log(step: string, message: string): void {
   console.log(`[build-ohos] ${step}: ${message}`);
 }
 
-function run(command, cwd) {
+function run(command: string, cwd: string): void {
   const result = spawnSync(command, {
     cwd,
     shell: true,
@@ -89,10 +90,8 @@ function moduleLookupRoots() {
   ];
 }
 
-// HAP 打包会过滤 resfile 里点开头的文件/目录（实证：.zcode-plugin、.mcp.json 进不了包），
-// 官方插件协议依赖它们做存在性证据与 seed 清单。stage 时平铺成非点副本（zcode-flat/*），
-// CLI 侧 flatFileCanonicalPath 反向还原（bundled-plugins.ts），缓存形态跨平台一致。
-function stageFlatDotEntries(packagesDir) {
+// HAP resfile 会过滤点开头文件；stage 时平铺为 zcode-flat/*，CLI 侧反向还原（spec 03）。
+function stageFlatDotEntries(packagesDir: string): void {
   if (!existsSync(packagesDir)) return;
   const dotEntries = [
     [join(".zcode-plugin", "plugin.json"), join("zcode-flat", "plugin.json")],
@@ -114,7 +113,11 @@ function stageFlatDotEntries(packagesDir) {
   if (staged > 0) log("resources", `glm dot entries flattened (zcode-flat/*): ${staged}`);
 }
 
-function copyPruned(source, target, { pruneMaps = false } = {}) {
+function copyPruned(
+  source: string,
+  target: string,
+  { pruneMaps = false }: { pruneMaps?: boolean } = {},
+): void {
   cpSync(source, target, {
     recursive: true,
     filter: (sourcePath) => {
@@ -126,17 +129,15 @@ function copyPruned(source, target, { pruneMaps = false } = {}) {
 
 // Node 20.18.1 无 node:sqlite；把 ESM 静态 import 重写到惰性 shim，机制见 impl-03 §14。
 // shim 自身及 createRequire 加载器不能被改写，否则兼容层不可加载。
-function patchOhosNodeSqliteStaticImports(outRoot) {
+function patchOhosNodeSqliteStaticImports(outRoot: string): number {
   const files = collectJsFiles(outRoot);
   // 没有 sqlite 消费链的图（如 extension-host）无需 shim：tsup 侧已无静态 import，
   // 这里提前返回，避免把「本图不消费 sqlite」误报成重写失败。
   if (!files.some((file) => readFileSync(file, "utf8").includes("node:sqlite"))) {
     log("build", `${basename(outRoot)}: no node:sqlite consumer, rewrite skipped`);
-    return;
+    return 0;
   }
-  // shim 符号从含 loadNodeSqlite 的参考 chunk 反查：优先从 export 块找本地绑定名
-  // （普通 chunk），找不到时从函数定义直接拿名并重导出（ESM 入口 chunk 无 export
-  // 块，loadNodeSqlite 定义就在入口里）。
+  // 从参考 chunk 反查 loadNodeSqlite 的本地绑定名；入口 chunk 无 export 块时退化到函数定义。
   let refFile;
   let loadSymbol;
   let exportedName;
@@ -151,9 +152,7 @@ function patchOhosNodeSqliteStaticImports(outRoot) {
     for (const parts of exportEntries) {
       const local = parts[0];
       if (!local) continue;
-      // 可靠判别：minify 后 loadNodeSqlite 的控制流形状会变体（if-return / return-or /
-      // 缓存链），但函数体必含 "node:sqlite" 字面量（非 OHOS 分支
-      // nodeRequire("node:sqlite")）。getDataBaseDir 等同形态函数不含该字面量。
+      // minify 后函数形状会变，但 loadNodeSqlite 函数体必含 "node:sqlite" 字面量。
       const fn = content.match(
         new RegExp(`function\\s+${escapeRegExp(local)}\\s*\\(\\)\\{[^}]{0,500}`),
       );
@@ -196,7 +195,7 @@ function patchOhosNodeSqliteStaticImports(outRoot) {
     }
   }
   const shimContent = [
-    "// OHOS build-time shim（由 build-ohos.mjs 写入）：桌面 ESM bundle 的 node:sqlite",
+    "// OHOS build-time shim（由 build-ohos.ts 写入）：桌面 ESM bundle 的 node:sqlite",
     "// 静态 import 在 OHOS Electron（Node 20.18.1）上无法解析，这里把消费模块的 import",
     "// 重写到此惰性 shim，内部经 loadNodeSqlite() 在 OHOS 落原生绑定。Node 20 运行期",
     "// 兼容（require 钩子 + polyfill）由入口引导与 Agent Worker preload 安装，不在此重挂。",
@@ -236,12 +235,7 @@ function patchOhosNodeSqliteStaticImports(outRoot) {
     writeFileSync(file, content.replace(staticImport, `from "${relative}"`));
     patched += 1;
   }
-  // 第二 pass：sourceServerWorkspaceAliasRepo / controllerRemoteIdentityMigration
-  // 用 createRequire(import.meta.url)("node:sqlite") 取值，不走静态 import。
-  // 解构形状 `{backup?:,DatabaseSync?:}=\w+("node:sqlite")` 在消费 chunk 出现。
-  // 参考 chunk 与消费 chunk 可能不同（host/index.js 的 createRequire 落在入口
-  // chunk，loadNodeSqlite 在另一 chunk），局部符号跨 chunk 不可见——必须经 shim
-  // 的 loadNodeSqlite 命名导出（ESM import），不能用参考 chunk 的局部符号。
+  // 第二 pass：createRequire("node:sqlite") 取值也要改走 shim 的命名导出（spec 03）。
   let requirePatched = 0;
   const destructureRe = /(\{[^{}]*DatabaseSync[^{}]*\})\s*=\s*\w+\(\s*["']node:sqlite["']\s*\)/g;
   for (const file of files) {
@@ -286,7 +280,7 @@ function patchOhosNodeSqliteStaticImports(outRoot) {
   return patched;
 }
 
-function relativePath(fromDir, toFile) {
+function relativePath(fromDir: string, toFile: string): string {
   const fromParts = fromDir.split(/[\\/]/).filter(Boolean);
   const toParts = toFile.split(/[\\/]/).filter(Boolean);
   while (fromParts.length && toParts.length && fromParts[0] === toParts[0]) {
@@ -297,12 +291,13 @@ function relativePath(fromDir, toFile) {
   return [...up, ...toParts].join("/").replace(/^(?!\.)/, "./");
 }
 
-function collectJsFiles(rootDir) {
-  const files = [];
-  const stack = [rootDir];
+function collectJsFiles(rootDir: string): string[] {
+  const files: string[] = [];
+  const stack: string[] = [rootDir];
   while (stack.length) {
     const dir = stack.pop();
-    let entries = [];
+    if (!dir) continue;
+    let entries: Dirent[] = [];
     try {
       entries = readdirSync(dir, { withFileTypes: true });
     } catch {
@@ -317,7 +312,7 @@ function collectJsFiles(rootDir) {
   return files;
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
@@ -358,13 +353,11 @@ function stageApp() {
   log("app", `node_modules: ${copied} packages`);
 }
 
-// 原生产物统一走 build-ohos-native.mjs（POSIX 与 Windows 共用同一份编译参数）：CLT 根由
-// 该脚本自己经 ohos-env.mjs 候选链解析，不再需要像过去那样把 DEVECO_CLI_CLT_PATH 注入 sh
-// 子进程——Windows 没有 sh，且直调 clang.exe 时包装器里的 sysroot 不会自动生效。
-function buildNativeArtifact(target) {
+// 原生产物统一走 build-ohos-native.ts，POSIX/Windows 共用同一份编译参数（spec 01）。
+function buildNativeArtifact(target: string): boolean {
   const result = spawnSync(
     process.execPath,
-    [resolve(desktopRoot, "scripts", "build-ohos-native.mjs"), "--target", target],
+    [resolve(desktopRoot, "scripts", "build-ohos-native.ts"), "--target", target],
     { cwd: desktopRoot, stdio: "inherit" },
   );
   return result.status === 0;
@@ -381,15 +374,15 @@ function stageRuntimeResources() {
   const zcodeSqliteNativeDir = join(desktopRoot, "native", "ohos-zcode-sqlite");
   const zcodeSqlite = join(zcodeSqliteNativeDir, "zcode_sqlite.node");
   if (!existsSync(zcodeSqlite)) {
-    log("resources", "zcode_sqlite.node missing, building via build-ohos-native.mjs");
+    log("resources", "zcode_sqlite.node missing, building via build-ohos-native.ts");
     if (!buildNativeArtifact("sqlite") || !existsSync(zcodeSqlite)) {
       throw new Error(
         "zcode_sqlite.node 缺失且自动编译失败（resfile 副本缺位会使 HarmonyOS 7 PC " +
           "装机即崩，不能跳过）。排查：① 看上方编译输出；② 需 OHOS SDK clang" +
           "（设 DEVECO_CLI_CLT_PATH 指向 command-line-tools，或把其 bin/ 加入 PATH）；" +
-          "③ sqlite 融合源与 Node 头文件由 ohos-native-deps.mjs 自动取到 " +
+          "③ sqlite 融合源与 Node 头文件由 ohos-native-deps.ts 自动取到 " +
           `${join(desktopRoot, ".cache", "ohos-native")}，可先单独跑 ` +
-          "node packages/desktop/scripts/ohos-native-deps.mjs 预热并看具体报错。",
+          "node packages/desktop/scripts/ohos-native-deps.ts 预热并看具体报错。",
       );
     }
   }
@@ -402,12 +395,12 @@ function stageRuntimeResources() {
   const assetKeyringNativeDir = join(desktopRoot, "native", "ohos-asset-keyring");
   const assetKeyring = join(assetKeyringNativeDir, "ohos_asset_keyring.node");
   if (!existsSync(assetKeyring)) {
-    log("resources", "ohos_asset_keyring.node missing, building via build-ohos-native.mjs");
+    log("resources", "ohos_asset_keyring.node missing, building via build-ohos-native.ts");
     if (!buildNativeArtifact("asset-keyring") || !existsSync(assetKeyring)) {
       throw new Error(
         "ohos_asset_keyring.node 缺失且自动编译失败（凭据将只能退回私钥文件）。" +
           "排查：需 OHOS SDK clang（DEVECO_CLI_CLT_PATH 指向 command-line-tools）" +
-          "与 Node 头文件（由 ohos-native-deps.mjs 自动取到 packages/desktop/.cache/ohos-native/）。",
+          "与 Node 头文件（由 ohos-native-deps.ts 自动取到 packages/desktop/.cache/ohos-native/）。",
       );
     }
   }
@@ -423,7 +416,7 @@ function stageRuntimeResources() {
   const execShimNativeDir = join(desktopRoot, "native", "ohos-exec-shim");
   const execShim = join(execShimNativeDir, "libzcode_exec_shim.so");
   if (!existsSync(execShim)) {
-    log("resources", "libzcode_exec_shim.so missing, building via build-ohos-native.mjs");
+    log("resources", "libzcode_exec_shim.so missing, building via build-ohos-native.ts");
     if (!buildNativeArtifact("exec-shim") || !existsSync(execShim)) {
       throw new Error(
         "ohos-exec-shim 编译失败（agent 里 /usr/bin/env 脚本无法无缝执行）：" +
@@ -445,7 +438,7 @@ function stageRuntimeResources() {
   }
 
   const stageTools = () => {
-    const missing = [];
+    const missing: string[] = [];
     for (const toolId of ["ripgrep", "bfs", "ugrep"]) {
       const toolSource = join(desktopRoot, "bundled-tools", "linux-arm64", toolId);
       if (existsSync(toolSource)) {
@@ -482,12 +475,10 @@ async function main() {
     );
   }
 
-  // libelectron.so 的 io_uring 禁用补丁（seccomp 拒 syscall 425 → SIGSYS 击杀 NodeService）。
-  // so 不入库（缺失自动获取）；v40 基线（Node 24 libuv）已移除 io_uring，补丁脚本自动跳过；
-  // 其余失败必须硬失败——静默跳过会产出装机必崩的包。
+  // io_uring 禁用补丁：失败必须硬失败，静默跳过会产出装机即崩的包（spec 03）。
   const { execFileSync } = await import("node:child_process");
   try {
-    execFileSync(process.execPath, ["scripts/ohos-patch-libelectron.mjs"], {
+    execFileSync(process.execPath, ["scripts/ohos-patch-libelectron.ts"], {
       cwd: desktopRoot,
       stdio: "inherit",
     });
@@ -496,7 +487,7 @@ async function main() {
       error instanceof Error ? error.message.split(String.fromCharCode(10))[0] : String(error);
     throw new Error(
       `libelectron io_uring 补丁失败（${reason}），该补丁不能跳过（缺失时产物装机即 SIGSYS）。` +
-        "libelectron.so 缺失：先运行 pnpm ohos:setup（或 packages/desktop/scripts/fetch-ohos-runtime.mjs）；" +
+        "libelectron.so 缺失：先运行 pnpm ohos:setup（或 packages/desktop/scripts/fetch-ohos-runtime.ts）；" +
         "其余失败见上方补丁脚本输出（通常为 libelectron 版本变更导致锚点不匹配）。",
     );
   }
@@ -522,11 +513,8 @@ async function main() {
   if (!skipAgent) {
     log("agent", "building desktop agent bundle (zcode.cjs)");
     run("node scripts/build-desktop-agent-cli.mjs", repoRoot);
-    // 为 zcode.cjs 生成 Node 20 兼容 preload，随 agent bundle 挂到 execArgv（impl-03 §14）。
+    // 为 zcode.cjs 生成 Node 20 兼容 preload（spec 03）；esbuild 用 JS 入口，避免 Windows .bin。
     const agentDistDir = join(repoRoot, "apps/zcode-cli/packages/cli/dist");
-    // pnpm 布局下 esbuild 只提升到仓库根 .bin（desktop 经 tsup 传递依赖，无本地入口）。
-    // Windows 上 .bin/esbuild 是无扩展名的 shebang 脚本、cmd 无法执行，统一用 node 直接跑
-    // esbuild 的 JS 入口（bin/esbuild），两端同一个文件。
     const esbuildBin = join(repoRoot, "node_modules", "esbuild", "bin", "esbuild");
     run(
       [
@@ -546,11 +534,9 @@ async function main() {
 
   stageApp();
 
-  // 桌面产物重写必须在 stageApp() 之后：stageApp 会 rm 重建 appDir，提前打补丁
-  // 会被覆盖清空（2026-10-20 实证：顺序颠倒导致 main 进程 ERR_UNKNOWN_BUILTIN_MODULE
-  // 弹窗）。只改 resfile 里的组装副本，不碰本地 out/；--skip-build 迭代时同样生效。
+  // 必须晚于 stageApp：它会重建 appDir，提前打补丁会被覆盖（spec 03）。
   if (devIdentity) {
-    const identityLog = (message) => log("identity", message);
+    const identityLog = (message: string): void => log("identity", message);
     applyDevWindowTitle(appDir, { log: identityLog });
     writeDevIdentityMarker(appDir, { log: identityLog });
   }
@@ -561,7 +547,12 @@ async function main() {
     } catch (error) {
       // host/scheduler 的 sqlite 消费链可能不进入该图（main 已崩溃前置拦截）；
       // 缺位不是产物错误，跳过即可。
-      log("build", `${graph} node:sqlite rewrite skipped: ${error.message.split("\n")[0]}`);
+      log(
+        "build",
+        `${graph} node:sqlite rewrite skipped: ${
+          error instanceof Error ? error.message.split("\n")[0] : String(error)
+        }`,
+      );
     }
   }
   stageRuntimeResources();

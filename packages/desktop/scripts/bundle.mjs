@@ -55,7 +55,7 @@ const osAliasMap = new Map([
   ["windows", "win"],
   ["win32", "win"],
   ["linux", "linux"],
-  // OHOS HAP 走独立管线（packages/desktop/scripts/bundle-ohos.mjs），在 main() 分流，
+  // OHOS HAP 走独立管线（packages/desktop/scripts/bundle-ohos.ts），在 main() 分流，
   // 不进入 electron-builder；产物同样落 packages/desktop/dist/，命名规则一致。
   ["ohos", "ohos"],
   ["harmonyos", "ohos"],
@@ -791,9 +791,9 @@ async function main() {
     if (dryRun) forward.push("--dry-run");
     if (env) forward.push("--env", env);
     if (product) forward.push("--product", product);
-    console.log(`[bundle] target=ohos/${arch} → packages/desktop/scripts/bundle-ohos.mjs`);
+    console.log(`[bundle] target=ohos/${arch} → packages/desktop/scripts/bundle-ohos.ts`);
     run(process.execPath, [
-      resolve(workspaceRoot, "packages/desktop/scripts/bundle-ohos.mjs"),
+      resolve(workspaceRoot, "packages/desktop/scripts/bundle-ohos.ts"),
       ...forward,
     ]);
     return;

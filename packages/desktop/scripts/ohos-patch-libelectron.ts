@@ -1,16 +1,23 @@
 #!/usr/bin/env node
 // 构建期禁用 libelectron.so 的 io_uring（seccomp 拒 syscall 425）；动态锚定细节见 impl-03。
-// 纯 Node、幂等。用法：node ohos-patch-libelectron.mjs [libelectron.so]。
+// 纯 Node、幂等。用法：node ohos-patch-libelectron.ts [libelectron.so]。
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const DEFAULT_PATH = resolve(import.meta.dirname, "../ohos/entry/libs/arm64-v8a/libelectron.so");
 
+interface LoadSegment {
+  offset: number;
+  vaddr: number;
+  filesz: number;
+  exec: boolean;
+}
+
 const NEEDLE = Buffer.from("UV_USE_IO_URING\0", "binary");
 
 // 小端 uint32 指令编码（与原 python 版 struct.pack("<I") 逐字节一致）
-function instruction(word) {
+function instruction(word: number): Buffer {
   const buffer = Buffer.alloc(4);
   buffer.writeUInt32LE(word >>> 0);
   return buffer;
@@ -23,11 +30,11 @@ const PATCH_B_OLD = instruction(0x1a9fd7e0);
 const PATCH_B_NEW = instruction(0x2a1f03e0);
 
 // PT_LOAD 段表：vaddr ↔ fileoff
-function loadSegments(data) {
+function loadSegments(data: Buffer): LoadSegment[] {
   const ePhoff = Number(data.readBigUInt64LE(0x20));
   const ePhentsize = data.readUInt16LE(0x36);
   const ePhnum = data.readUInt16LE(0x38);
-  const segs = [];
+  const segs: LoadSegment[] = [];
   for (let i = 0; i < ePhnum; i++) {
     const off = ePhoff + i * ePhentsize;
     const pType = data.readUInt32LE(off);
@@ -42,14 +49,14 @@ function loadSegments(data) {
   return segs;
 }
 
-function offToVaddr(segs, off) {
+function offToVaddr(segs: LoadSegment[], off: number): number | null {
   for (const s of segs) {
     if (s.offset <= off && off < s.offset + s.filesz) return s.vaddr + (off - s.offset);
   }
   return null;
 }
 
-function vaddrToOff(segs, va) {
+function vaddrToOff(segs: LoadSegment[], va: number): number | null {
   for (const s of segs) {
     if (s.vaddr <= va && va < s.vaddr + s.filesz) return s.offset + (va - s.vaddr);
   }
@@ -57,10 +64,10 @@ function vaddrToOff(segs, va) {
 }
 
 // 找全部 adrp x0,page(needle) + add x0,x0,#pageoff 引用，按地址升序
-function findStringXrefs(data, segs, needleVa) {
+function findStringXrefs(data: Buffer, segs: LoadSegment[], needleVa: number): number[] {
   const targetPage = needleVa & ~0xfff;
   const pageoff = needleVa & 0xfff;
-  const refs = [];
+  const refs: number[] = [];
   for (const s of segs) {
     if (!s.exec) continue;
     for (let o = s.offset; o < s.offset + s.filesz - 8; o += 4) {
@@ -87,7 +94,15 @@ function findStringXrefs(data, segs, needleVa) {
 }
 
 // 在 [startVa, startVa+span) 窗口内找 oldInstr；找不到时幂等检查 newInstr
-function patchAt(data, segs, startVa, span, oldInstr, newInstr, label) {
+function patchAt(
+  data: Buffer,
+  segs: LoadSegment[],
+  startVa: number,
+  span: number,
+  oldInstr: Buffer,
+  newInstr: Buffer,
+  label: string,
+): boolean {
   const start = vaddrToOff(segs, startVa);
   if (start === null) throw new Error(`${label}: vaddr 0x${startVa.toString(16)} 不可映射`);
   const window = data.subarray(start, start + span);
@@ -107,7 +122,7 @@ function patchAt(data, segs, startVa, span, oldInstr, newInstr, label) {
   return true;
 }
 
-function main() {
+function main(): void {
   const path = process.argv[2] ?? DEFAULT_PATH;
   const data = readFileSync(path);
   const segs = loadSegments(data);

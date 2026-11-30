@@ -44,10 +44,10 @@ pnpm ohos:release            # 正式发布（固定 production）：默认 defa
 ```
 
 版本只在仓库根 `package.json` 里维护：`version` 是 zcode core（随上游同步），`ohos.patch` 是 OHOS
-补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch4` / `ZCode-4.0.0-patch4-…`；
+补丁序号。`pnpm ohos:bundle` 直接从这两个字段拼出 `4.0.0-ohos-patch5` / `ZCode-4.0.0-patch5-…`；
 `pnpm ohos:run` 用同一来源加 `-dev`，都不改 package.json。默认后端环境也不在构建脚本里——
-`ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle --env test`。
-发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后直接 `pnpm ohos:bundle`。细节见
+`ohos:bundle` 这行脚本自己带 `--env production`，要临时打测试后端就 `pnpm ohos:bundle -- --env test`。
+发版 = 改字段 → 提交 → 打 `v<versionName>` tag → push，CI 收到 tag 后执行 `pnpm ohos:release`（默认 `default` 组无材料时出未签名包）。细节见
 [specs/ohos-port/impl/impl-01](specs/ohos-port/impl/impl-01-构建与打包.md)「版本来源与后端环境」。
 
 三类构建输入都不入库：`pnpm ohos:setup` 一次备齐 command-line-tools（写到 `packages/desktop/.cache/`，
@@ -94,7 +94,7 @@ command-line-tools 的解析顺序（三平台一致，都不需要改脚本）�
 4. 都没有时下载（源与 CI 相同：GitCode `ohos-tools` Release，逐分卷校验 sha256）——
    **只有 `pnpm ohos:setup` 会下载**；`ohos:run` / `ohos:bundle` 缺工具链会直接报错并指向它。
 
-`pnpm install` 结束时会跑一次 [scripts/ohos-env-setup.mjs](scripts/ohos-env-setup.mjs) 的 check 模式：
+`pnpm install` 结束时会跑一次 [scripts/ohos-env-setup.ts](scripts/ohos-env-setup.ts) 的 check 模式：
 逐个报告三类输入是否就绪（CLT / Electron 运行时 / 原生编译输入），缺了给出下一步命令——不写盘、不下载，
 CI 环境直接跳过。同一套判断加 `--check`（`pnpm ohos:check`）时缺任一输入退出 1，可当 CI / 预检门禁。
 

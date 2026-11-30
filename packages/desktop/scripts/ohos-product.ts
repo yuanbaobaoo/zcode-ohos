@@ -3,16 +3,17 @@ import { copyFile, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import process from "node:process";
 
-import { pathExists } from "./ohos-cli.mjs";
+import { pathExists } from "./ohos-cli.ts";
 import {
   buildDevProductBlock,
   buildReleaseProductBlock,
   buildTargetBlock,
   ensureProductEntries,
   readProductBundleName,
-} from "./ohos-build-profile.mjs";
+} from "./ohos-build-profile.ts";
 import { resolveDesktopProductIdentity } from "./desktop-product-identity.mjs";
-import { readOhosBundleName, OHOS_DEV_VERSION_CODE } from "./ohos-version.mjs";
+import { readOhosBundleName, OHOS_DEV_VERSION_CODE } from "./ohos-version.ts";
+import type { OhosReleaseIdentity } from "./ohos-version.ts";
 
 export const OHOS_MODULE_NAME = "zcode";
 export const OHOS_DEV_PRODUCT = "dev";
@@ -26,11 +27,27 @@ export const OHOS_PRODUCTS = Object.freeze({
 });
 
 // 正式包名 → 开发包名；bundleName 只允许点号分段。
-export function devBundleNameFrom(releaseBundleName) {
+export function devBundleNameFrom(releaseBundleName: string): string {
   return `${releaseBundleName}.dev`;
 }
 
-export function isDevBundleName(bundleName, releaseBundleName) {
+export interface OhosProductBuild {
+  product: string;
+  target: string;
+  dev: boolean;
+  dist: boolean;
+  bundleName: string;
+  releaseBundleName: string;
+  version: { versionName: string; versionCode: number };
+  outputDir: string;
+  hapName: (signed: boolean) => string;
+  hqfName: (signed: boolean) => string;
+  hapPath: (signed: boolean) => string;
+  hqfPath: (signed: boolean) => string;
+  defaultSigning: string | null;
+}
+
+export function isDevBundleName(bundleName: unknown, releaseBundleName: string): boolean {
   return typeof bundleName === "string" && bundleName === devBundleNameFrom(releaseBundleName);
 }
 
@@ -38,12 +55,17 @@ export function listProductNames() {
   return Object.keys(OHOS_PRODUCTS);
 }
 
-/**
- * 解析 product 的构建身份。产物目录是 `<module>/build/<product>/outputs/<target>`，
- * 文件名用 target 名（hvigor 的命名规则）。
- */
-export function resolveProductBuild({ ohosRoot, product, releaseIdentity }) {
-  const spec = OHOS_PRODUCTS[product];
+// product 身份与产物路径的唯一推导点；目录用 product，文件名用 target（spec 01）。
+export function resolveProductBuild({
+  ohosRoot,
+  product,
+  releaseIdentity,
+}: {
+  ohosRoot: string;
+  product: string;
+  releaseIdentity: OhosReleaseIdentity;
+}): OhosProductBuild {
+  const spec = OHOS_PRODUCTS[product as keyof typeof OHOS_PRODUCTS];
   if (!spec) {
     throw new Error(`未知 product: ${product}（可用：${listProductNames().join(" / ")}）`);
   }
@@ -53,8 +75,10 @@ export function resolveProductBuild({ ohosRoot, product, releaseIdentity }) {
     ? { versionName: releaseIdentity.devVersionName, versionCode: OHOS_DEV_VERSION_CODE }
     : { versionName: releaseIdentity.versionName, versionCode: releaseIdentity.versionCode };
   const outputDir = join(ohosRoot, "entry", "build", spec.name, "outputs", spec.target);
-  const artifact = (extension) => (signed) =>
-    `${OHOS_MODULE_NAME}-${spec.target}-${signed ? "signed" : "unsigned"}${extension}`;
+  const artifact =
+    (extension: string) =>
+    (signed: boolean): string =>
+      `${OHOS_MODULE_NAME}-${spec.target}-${signed ? "signed" : "unsigned"}${extension}`;
 
   return {
     product: spec.name,
@@ -74,15 +98,24 @@ export function resolveProductBuild({ ohosRoot, product, releaseIdentity }) {
 }
 
 // dist 交付名：bundle 与 release 共用同一条命名规则。
-export function distArtifactName({ releaseIdentity, unsigned }) {
+export function distArtifactName({
+  releaseIdentity,
+  unsigned,
+}: {
+  releaseIdentity: OhosReleaseIdentity;
+  unsigned: boolean;
+}): string {
   const identity = resolveDesktopProductIdentity(process.env);
   const suffix = unsigned ? "-unsigned.hap" : ".hap";
   return `${identity.productName}-${releaseIdentity.artifactVersion}-ohos-arm64${suffix}`;
 }
 
 // 幂等补齐本机 build-profile 的 product/target；不覆盖用户维护的 signingConfigs。
-export async function ensureProductProfile(ohosRoot, product) {
-  const spec = OHOS_PRODUCTS[product];
+export async function ensureProductProfile(
+  ohosRoot: string,
+  product: string,
+): Promise<{ profilePath: string; bundleName: string; changed: string[] }> {
+  const spec = OHOS_PRODUCTS[product as keyof typeof OHOS_PRODUCTS];
   if (!spec) {
     throw new Error(`未知 product: ${product}（可用：${listProductNames().join(" / ")}）`);
   }
@@ -116,7 +149,7 @@ export async function ensureProductProfile(ohosRoot, product) {
           ]
         : [];
 
-  let changed = [];
+  let changed: string[] = [];
   if (specs.length > 0) {
     const original = await readFile(profilePath, "utf-8");
     const merged = ensureProductEntries(original, { products: specs });

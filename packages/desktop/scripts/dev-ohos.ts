@@ -14,9 +14,9 @@ import {
   printHelp,
   runHdc,
   runProcess,
-} from "./ohos-cli.mjs";
-import { applyOhosDotEnv, resolveCltHdc, resolveCltTool } from "./ohos-env.mjs";
-import { requireCommandLineTools } from "./ohos-clt.mjs";
+} from "./ohos-cli.ts";
+import { applyOhosDotEnv, resolveCltHdc, resolveCltTool } from "./ohos-env.ts";
+import { requireCommandLineTools } from "./ohos-clt.ts";
 import {
   applyHqf,
   baselinePath,
@@ -28,10 +28,11 @@ import {
   planHqf,
   saveBaseline,
   scanManifest,
-} from "./ohos-hqf.mjs";
-import { OHOS_DEV_PRODUCT, OHOS_MODULE_NAME, resolveProductBuild } from "./ohos-product.mjs";
-import { DEV_SIGNING_CONFIG } from "./ohos-signing.mjs";
-import { readOhosReleaseIdentity } from "./ohos-version.mjs";
+} from "./ohos-hqf.ts";
+import { OHOS_DEV_PRODUCT, OHOS_MODULE_NAME, resolveProductBuild } from "./ohos-product.ts";
+import type { OhosProductBuild } from "./ohos-product.ts";
+import { DEV_SIGNING_CONFIG } from "./ohos-signing.ts";
+import { readOhosReleaseIdentity } from "./ohos-version.ts";
 
 const PREFIX = "ohos:run";
 const log = createLog(PREFIX);
@@ -39,7 +40,17 @@ const desktopRoot = resolve(import.meta.dirname, "..");
 const ohosRoot = join(desktopRoot, "ohos");
 const repoRoot = resolve(desktopRoot, "..", "..");
 
-let options;
+interface DevOptions {
+  device: string | null;
+  signing: string;
+  build: boolean;
+  agent: boolean;
+  resign: boolean;
+  hqf: boolean;
+  help: boolean;
+}
+
+let options: DevOptions;
 try {
   options = parseCli(process.argv.slice(2), {
     values: { "--device": "device", "--signing": "signing" },
@@ -89,12 +100,13 @@ try {
 }
 const cltRoot = cltInfo.root;
 process.env.DEVECO_CLI_CLT_PATH ??= cltRoot;
-const hdc = resolveCltHdc(cltRoot);
-if (!hdc) fail(PREFIX, `hdc 不在 CLT 预期位置（${cltRoot}）：安装不完整，请重装。`);
+const hdcPath = resolveCltHdc(cltRoot);
+if (!hdcPath) fail(PREFIX, `hdc 不在 CLT 预期位置（${cltRoot}）：安装不完整，请重装。`);
+const hdc: string = hdcPath!;
 const hvigorw = resolveCltTool(cltRoot, "hvigorw");
 if (!hvigorw) fail(PREFIX, `command-line-tools 缺少 hvigorw 入口：${cltRoot}`);
 
-let moduleBuild;
+let moduleBuild: OhosProductBuild;
 try {
   moduleBuild = resolveProductBuild({
     ohosRoot,
@@ -133,24 +145,24 @@ function bundleArgs() {
 
 async function runBundle() {
   const args = bundleArgs();
-  log("bundle", `bundle-ohos.mjs ${args.join(" ")}`);
-  const result = await runProcess(process.execPath, ["scripts/bundle-ohos.mjs", ...args], {
+  log("bundle", `bundle-ohos.ts ${args.join(" ")}`);
+  const result = await runProcess(process.execPath, ["scripts/bundle-ohos.ts", ...args], {
     cwd: desktopRoot,
     stdio: "inherit",
   });
-  if (result.status !== 0) fail(PREFIX, "bundle-ohos.mjs 失败（看上方输出）。");
+  if (result.status !== 0) fail(PREFIX, "bundle-ohos.ts 失败（看上方输出）。");
 }
 
 async function runSign() {
   const args = ["--product", OHOS_DEV_PRODUCT, "--signing", options.signing];
   if (options.resign) args.push("--resign");
   if (options.device) args.push("--device", options.device);
-  log("sign", `sign-ohos.mjs ${args.join(" ")}`);
-  const result = await runProcess(process.execPath, ["scripts/sign-ohos.mjs", ...args], {
+  log("sign", `sign-ohos.ts ${args.join(" ")}`);
+  const result = await runProcess(process.execPath, ["scripts/sign-ohos.ts", ...args], {
     cwd: desktopRoot,
     stdio: "inherit",
   });
-  if (result.status !== 0) fail(PREFIX, "sign-ohos.mjs 失败（看上方输出）。");
+  if (result.status !== 0) fail(PREFIX, "sign-ohos.ts 失败（看上方输出）。");
 }
 
 async function fullPath() {
@@ -162,7 +174,7 @@ async function fullPath() {
     fail(PREFIX, `未找到签名产物 ${hap}。确认 dev 签名材料可用；异常时加 --resign 重新生成。`);
   }
 
-  const failedDevices = [];
+  const failedDevices: string[] = [];
   for (const target of devices) {
     const installedModule = installedModuleName(hdc, target, moduleBuild.bundleName);
     if (installedModule && installedModule !== OHOS_MODULE_NAME) {
@@ -198,8 +210,8 @@ if (!options.hqf) {
 const buildArgs = ["--dev-identity"];
 if (!options.build) buildArgs.push("--skip-build");
 if (!options.agent && !options.build) buildArgs.push("--skip-agent");
-log("stage", `build-ohos.mjs ${buildArgs.join(" ")}`);
-const stageResult = await runProcess(process.execPath, ["scripts/build-ohos.mjs", ...buildArgs], {
+log("stage", `build-ohos.ts ${buildArgs.join(" ")}`);
+const stageResult = await runProcess(process.execPath, ["scripts/build-ohos.ts", ...buildArgs], {
   cwd: desktopRoot,
   stdio: "inherit",
   env: {
@@ -209,7 +221,7 @@ const stageResult = await runProcess(process.execPath, ["scripts/build-ohos.mjs"
     ZCODE_OHOS_BUILD: "1",
   },
 });
-if (stageResult.status !== 0) fail(PREFIX, "build-ohos.mjs 失败（看上方输出）。");
+if (stageResult.status !== 0) fail(PREFIX, "build-ohos.ts 失败（看上方输出）。");
 
 log("scan", "hashing resfile …");
 const manifest = await scanManifest(ohosRoot);
@@ -246,7 +258,7 @@ if (plan.mode === "hqf") {
   log("apply", `增量条件满足：${plan.reason}`);
   applied = await applyHqf({
     ohosRoot,
-    hdc,
+    hdc: hdc,
     hvigorw,
     cltRoot,
     serial,

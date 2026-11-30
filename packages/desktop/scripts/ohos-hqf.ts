@@ -6,26 +6,27 @@ import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import process from "node:process";
 
-import { pathExists, runHdc } from "./ohos-cli.mjs";
-import { spawnCltTool } from "./ohos-env.mjs";
-import { OHOS_MODULE_NAME } from "./ohos-product.mjs";
-import { withAppBundleName } from "./ohos-version.mjs";
+import { pathExists, runHdc } from "./ohos-cli.ts";
+import { spawnCltTool } from "./ohos-env.ts";
+import { OHOS_MODULE_NAME } from "./ohos-product.ts";
+import type { OhosProductBuild } from "./ohos-product.ts";
+import { withAppBundleName } from "./ohos-version.ts";
 
 export const HFQ_MAX_FILES = 200;
 export const HFQ_MAX_BYTES = 50 * 1024 * 1024;
 
 // resfile 扫描根：HAP 里打包的 app 资源目录。
-export function scanRoot(ohosRoot) {
+export function scanRoot(ohosRoot: string): string {
   return join(ohosRoot, "web_engine", "src", "main", "resources", "resfile", "resources");
 }
 
-export function baselinePath(ohosRoot, bundleName) {
+export function baselinePath(ohosRoot: string, bundleName: string): string {
   return join(ohosRoot, "build", `zcode-dev-baseline-${bundleName}.json`);
 }
 
-export async function scanManifest(ohosRoot) {
+export async function scanManifest(ohosRoot: string): Promise<Map<string, string>> {
   const manifest = new Map();
-  const walk = async (dir) => {
+  const walk = async (dir: string): Promise<void> => {
     for (const entry of await readdir(dir, { withFileTypes: true })) {
       const path = join(dir, entry.name);
       if (entry.isDirectory()) await walk(path);
@@ -46,7 +47,7 @@ export async function scanManifest(ohosRoot) {
 }
 
 // 每次构建必变但与运行无关的文件（build-ready 标记/构建元数据/.bin 符号链接）。
-function isScanIgnored(rel) {
+function isScanIgnored(rel: string): boolean {
   return (
     /\/out\/\.[a-z]+-build-ready$/.test(rel) ||
     rel.endsWith("out/metadata/build-meta.json") ||
@@ -55,11 +56,11 @@ function isScanIgnored(rel) {
 }
 
 // tsup 的内容哈希 chunk 每次构建换名，旧 chunk 是无人引用的孤儿，不必整包重装。
-function isChunkChurnRemoval(rel) {
+function isChunkChurnRemoval(rel: string): boolean {
   return /\/out\/(main|host)\/chunk-[A-Z0-9]{8}\.(js|js\.map)$/.test(rel);
 }
 
-export async function loadBaseline(path) {
+export async function loadBaseline(path: string): Promise<Map<string, string> | null> {
   if (!(await pathExists(path))) return null;
   try {
     return new Map(Object.entries(JSON.parse(await readFile(path, "utf8"))));
@@ -68,14 +69,17 @@ export async function loadBaseline(path) {
   }
 }
 
-export async function saveBaseline(path, manifest) {
+export async function saveBaseline(path: string, manifest: Map<string, string>): Promise<void> {
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `${JSON.stringify(Object.fromEntries(manifest))}\n`);
 }
 
 // 与基线比对，得到变更/删除；tsup chunk 换名单独计数。
-export function diffManifest(manifest, baseline) {
-  const changed = [];
+export function diffManifest(
+  manifest: Map<string, string>,
+  baseline: Map<string, string> | null,
+): { changed: string[]; removed: number; churned: number } {
+  const changed: string[] = [];
   let removed = 0;
   let churned = 0;
   if (!baseline) return { changed, removed, churned };
@@ -90,7 +94,7 @@ export function diffManifest(manifest, baseline) {
   return { changed, removed, churned };
 }
 
-export async function changedBytes(ohosRoot, changed) {
+export async function changedBytes(ohosRoot: string, changed: string[]): Promise<number> {
   let total = 0;
   for (const rel of changed) {
     try {
@@ -102,7 +106,19 @@ export async function changedBytes(ohosRoot, changed) {
   return total;
 }
 
-export function planHqf({ changed, removed, bytes, installed, installedModule }) {
+export function planHqf({
+  changed,
+  removed,
+  bytes,
+  installed,
+  installedModule,
+}: {
+  changed: string[];
+  removed: number;
+  bytes: number;
+  installed: boolean;
+  installedModule: string | null;
+}): { mode: "full" | "up-to-date" | "hqf"; reason: string } {
   if (!installed) return { mode: "full", reason: "应用未安装" };
   if (installedModule && installedModule !== OHOS_MODULE_NAME) {
     return { mode: "full", reason: `模块名 ${installedModule} → ${OHOS_MODULE_NAME}` };
@@ -119,7 +135,7 @@ export function planHqf({ changed, removed, bytes, installed, installedModule })
 }
 
 // 应用是否安装在设备上；bm dump 对未装应用的退出码可能仍是 0，按输出判定。
-export function isAppInstalled(hdc, serial, bundleName) {
+export function isAppInstalled(hdc: string, serial: string, bundleName: string): boolean {
   const result = spawnSync(hdc, ["-t", serial, "shell", "bm", "dump", "-n", bundleName], {
     encoding: "utf8",
     stdio: "pipe",
@@ -131,7 +147,11 @@ export function isAppInstalled(hdc, serial, bundleName) {
   );
 }
 
-export function installedModuleName(hdc, serial, bundleName) {
+export function installedModuleName(
+  hdc: string,
+  serial: string,
+  bundleName: string,
+): string | null {
   const result = spawnSync(hdc, ["-t", serial, "shell", "bm", "dump", "-n", bundleName], {
     encoding: "utf8",
     stdio: "pipe",
@@ -141,7 +161,17 @@ export function installedModuleName(hdc, serial, bundleName) {
 }
 
 // 写 hvigor PrepareQuickfix 约定的编译配置与变更清单（每次重写）。
-async function writePatchInputs({ ohosRoot, cltRoot, changed, log }) {
+async function writePatchInputs({
+  ohosRoot,
+  cltRoot,
+  changed,
+  log,
+}: {
+  ohosRoot: string;
+  cltRoot: string;
+  changed: string[];
+  log?: (step: string, message: string) => void;
+}): Promise<void> {
   const moduleDir = join(ohosRoot, "entry");
   const buildDir = join(moduleDir, "build", "dev");
   const intermediates = join(buildDir, "intermediates");
@@ -221,7 +251,16 @@ export async function applyHqf({
   moduleBuild,
   changed,
   log,
-}) {
+}: {
+  ohosRoot: string;
+  hdc: string;
+  hvigorw: string;
+  cltRoot: string;
+  serial: string;
+  moduleBuild: OhosProductBuild;
+  changed: string[];
+  log?: (step: string, message: string) => void;
+}): Promise<boolean> {
   await writePatchInputs({ ohosRoot, cltRoot, changed, log });
 
   log?.("apply", `hvigor assembleDevHqf（${changed.length} 个文件）`);
@@ -271,7 +310,7 @@ export async function applyHqf({
     : null;
   const quickfixOutput = `${quickfix?.stdout ?? ""}${quickfix?.stderr ?? ""}`;
   if (quickfixOutput) process.stdout.write(quickfixOutput);
-  const applied = Boolean(quickfix) && quickfix.status === 0 && !/fail/iu.test(quickfixOutput);
+  const applied = quickfix !== null && quickfix.status === 0 && !/fail/iu.test(quickfixOutput);
   runHdc(hdc, ["-t", serial, "shell", "rm", "-f", devicePath], { inherit: false });
   if (!applied) {
     log?.("apply", "quickfix 安装失败，回退全量");

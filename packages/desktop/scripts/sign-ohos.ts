@@ -13,21 +13,21 @@ import {
   parseCli,
   pathExists,
   printHelp,
-} from "./ohos-cli.mjs";
-import { applyOhosDotEnv, resolveCltHdc, resolveCltTool, spawnCltTool } from "./ohos-env.mjs";
-import { requireCommandLineTools } from "./ohos-clt.mjs";
+} from "./ohos-cli.ts";
+import { applyOhosDotEnv, resolveCltHdc, resolveCltTool, spawnCltTool } from "./ohos-env.ts";
+import { requireCommandLineTools } from "./ohos-clt.ts";
 import {
   ensureProductProfile,
   listProductNames,
   OHOS_DEV_PRODUCT,
   resolveProductBuild,
-} from "./ohos-product.mjs";
+} from "./ohos-product.ts";
 import {
   applySigningSelection,
   DEV_SIGNING_CONFIG,
   ensureDevSigningMaterials,
-} from "./ohos-signing.mjs";
-import { ensureOhosAppJson5, readOhosReleaseIdentity } from "./ohos-version.mjs";
+} from "./ohos-signing.ts";
+import { ensureOhosAppJson5, readOhosReleaseIdentity } from "./ohos-version.ts";
 
 await applyOhosDotEnv();
 
@@ -52,7 +52,16 @@ const HELP = `OHOS 签名：把 build 目录里的 unsigned HAP 签成 signed HA
 
 签名组材料由用户维护（build-profile.json5 的 signingConfigs）；dev 组可由 devecocli 生成。`;
 
-let options;
+interface SignOptions {
+  product: string;
+  signing: string | null;
+  device: string | null;
+  resign: boolean;
+  dryRun: boolean;
+  help: boolean;
+}
+
+let options: SignOptions;
 try {
   options = parseCli(process.argv.slice(2), {
     values: {
@@ -207,7 +216,7 @@ if (!(await pathExists(signedHap))) {
 }
 log("done", `已签名：${signedHap}`);
 
-function resolveDeviceSerials(hdc) {
+function resolveDeviceSerials(hdc: string): string[] {
   const targets = listHdcTargets(hdc);
   return options.device ? targets.filter((target) => target === options.device) : targets;
 }

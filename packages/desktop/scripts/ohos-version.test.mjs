@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, expect, it } from "vitest";
 
-import { readOhosBundleName } from "./ohos-version.mjs";
+import { readOhosBundleName } from "./ohos-version.ts";
 
 const ohosRoot = resolve(import.meta.dirname, "../ohos");
 

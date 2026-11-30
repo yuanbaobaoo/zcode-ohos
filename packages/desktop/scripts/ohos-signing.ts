@@ -5,15 +5,15 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import process from "node:process";
 
-import { pathExists } from "./ohos-cli.mjs";
+import { pathExists } from "./ohos-cli.ts";
 import {
   findSigningConfigBlock,
   listSigningConfigNames,
   readStringField,
   setProductSigningConfig,
-} from "./ohos-build-profile.mjs";
-import { devBundleNameFrom } from "./ohos-product.mjs";
-import { ensureOhosAppJson5, readOhosBundleName, withAppBundleName } from "./ohos-version.mjs";
+} from "./ohos-build-profile.ts";
+import { devBundleNameFrom } from "./ohos-product.ts";
+import { ensureOhosAppJson5, readOhosBundleName, withAppBundleName } from "./ohos-version.ts";
 
 // 开发包签名组名（build-profile 的 dev product 指向它）。
 export const DEV_SIGNING_CONFIG = "dev";
@@ -21,7 +21,19 @@ export const DEV_SIGNING_CONFIG = "dev";
 export const OHOS_SIGNING_CONFIG_DIR = join(process.env.HOME?.trim() || "", ".ohos", "config");
 
 // 读取 devecocli 生成的 .p7b（PKCS#7 内嵌 JSON）：包名、失效时间、授权设备 UDID。
-export async function readDebugProfile(file) {
+interface DebugProfile {
+  bundleName: string | null;
+  notAfter: number | null;
+  deviceIds: string[];
+}
+
+interface DebugProfileJson {
+  "bundle-info"?: { "bundle-name"?: string };
+  validity?: { "not-after"?: number };
+  "debug-info"?: { "device-ids"?: unknown[] };
+}
+
+export async function readDebugProfile(file: string): Promise<DebugProfile | null> {
   let raw;
   try {
     raw = await readFile(file, "latin1");
@@ -48,7 +60,7 @@ export async function readDebugProfile(file) {
     if (char === "{") depth += 1;
     else if (char === "}" && --depth === 0) {
       try {
-        const json = JSON.parse(raw.slice(start, index + 1));
+        const json = JSON.parse(raw.slice(start, index + 1)) as DebugProfileJson;
         return {
           bundleName: json["bundle-info"]?.["bundle-name"] ?? null,
           notAfter: json.validity?.["not-after"] ?? null,
@@ -65,7 +77,7 @@ export async function readDebugProfile(file) {
 }
 
 // 设备 UDID（调试 profile 按 UDID 授权设备）；查询失败返回 null。
-export function deviceUdid(hdcPath, serial) {
+export function deviceUdid(hdcPath: string, serial: string): string | null {
   const result = spawnSync(hdcPath, ["-t", serial, "shell", "bm", "get", "--udid"], {
     encoding: "utf-8",
     stdio: "pipe",
@@ -81,8 +93,13 @@ export async function devSigningProblem({
   bundleName,
   udids,
   now = Date.now(),
-}) {
-  const wanted = udids.map((udid) => udid.toUpperCase());
+}: {
+  materialsDir?: string;
+  bundleName: string;
+  udids: string[];
+  now?: number;
+}): Promise<string | null> {
+  const wanted = udids.map((udid: string) => udid.toUpperCase());
   const profiles = (await pathExists(materialsDir))
     ? (await readdir(materialsDir)).filter(
         (name) => name.startsWith(`${DEV_SIGNING_CONFIG}_`) && name.endsWith(".p7b"),
@@ -96,18 +113,18 @@ export async function devSigningProblem({
         info: await readDebugProfile(join(materialsDir, name)),
       })),
     )
-  ).filter(({ info }) => info && info.bundleName === bundleName);
+  ).flatMap(({ name, info }) => (info && info.bundleName === bundleName ? [{ name, info }] : []));
   if (bound.length === 0) return `没有绑定 ${bundleName} 的 profile`;
   const usable = bound.filter(
     ({ info }) =>
       (info.notAfter === null || info.notAfter * 1000 > now) &&
-      wanted.every((udid) => info.deviceIds.includes(udid)),
+      wanted.every((udid: string) => info.deviceIds.includes(udid)),
   );
   if (usable.length === 0) {
     return bound
       .map(({ info }) => {
         const expired = info.notAfter !== null && info.notAfter * 1000 <= now;
-        const missing = wanted.filter((udid) => !info.deviceIds.includes(udid));
+        const missing = wanted.filter((udid: string) => !info.deviceIds.includes(udid));
         return expired ? "已过期" : `未覆盖设备 ${missing.join("、") || "(未知)"}`;
       })
       .join("；");
@@ -123,10 +140,19 @@ export async function ensureDevSigningMaterials({
   force = false,
   version,
   log,
+}: {
+  ohosRoot: string;
+  hdcPath: string;
+  serials: string[];
+  force?: boolean;
+  version: { versionName: string; versionCode: number };
+  log?: (message: string) => void;
 }) {
   const bundleName = devBundleNameFrom(readOhosBundleName(ohosRoot));
   ensureOhosAppJson5(ohosRoot, { ...version, log });
-  const udids = serials.map((serial) => deviceUdid(hdcPath, serial)).filter(Boolean);
+  const udids = serials
+    .map((serial: string) => deviceUdid(hdcPath, serial))
+    .filter((udid): udid is string => Boolean(udid));
   const reason = force ? "--resign 指定重新生成" : await devSigningProblem({ bundleName, udids });
   if (!reason) return { bundleName };
   if (udids.length === 0) {
@@ -168,7 +194,17 @@ export async function ensureDevSigningMaterials({
 }
 
 // 把 product 的 signingConfig 指向指定组；材料由用户维护，只校验组存在。
-export async function applySigningSelection({ ohosRoot, product, signingName, log }) {
+export async function applySigningSelection({
+  ohosRoot,
+  product,
+  signingName,
+  log,
+}: {
+  ohosRoot: string;
+  product: string;
+  signingName: string;
+  log?: (message: string) => void;
+}): Promise<{ changed: boolean; available: string[] }> {
   const profilePath = join(ohosRoot, "build-profile.json5");
   const text = await readFile(profilePath, "utf-8");
   const available = listSigningConfigNames(text);
@@ -186,14 +222,17 @@ export async function applySigningSelection({ ohosRoot, product, signingName, lo
 }
 
 // 签名组是否可用：组存在且 certpath/profile/storeFile 均有值且存在。
-export async function readSigningMaterialState(ohosRoot, groupName) {
+export async function readSigningMaterialState(
+  ohosRoot: string,
+  groupName: string,
+): Promise<{ state: "usable" | "missing" | "incomplete"; missing: string[] }> {
   const profilePath = join(ohosRoot, "build-profile.json5");
   if (!(await pathExists(profilePath)))
     return { state: "missing", missing: ["build-profile.json5"] };
   const text = await readFile(profilePath, "utf-8");
   const block = findSigningConfigBlock(text, groupName);
   if (!block) return { state: "missing", missing: [`signingConfigs.${groupName}`] };
-  const missing = [];
+  const missing: string[] = [];
   for (const key of ["certpath", "profile", "storeFile"]) {
     const value = readStringField(block, key);
     if (!value) missing.push(key);

@@ -50,9 +50,9 @@ host 启动时对 `process.env` 做以下注入，agent 与其 Bash 子进程继
 ## 随包资产与打包
 
 - 依赖：`packages/desktop/package.json` 的 `hdc-direct`（固定 tgz URL）。
-- staging：`packages/desktop/scripts/bundled-hdc-direct-assets.mjs`，由 `prepare-agent-node-bundle.mjs` 的
+- staging：`packages/desktop/scripts/bundled-hdc-direct-assets.ts`，由 `prepare-agent-node-bundle.mjs` 的
   `stageBundledHdcDirectRuntime()` 复制到 `bundled-agents/linux-arm64/glm/node-runtime/hdc-direct/`。
-- 硬性校验：`bundle-ohos.mjs` 在 packaging 阶段校验入口存在，缺失时失败，不产出「能装但
+- 硬性校验：`bundle-ohos.ts` 在 packaging 阶段校验入口存在，缺失时失败，不产出「能装但
   装不了应用」的 HAP。开关 `ZCODE_OHOS_HDC_BRIDGE=0` 时跳过（仅排障用）。
 
 ## 首次使用

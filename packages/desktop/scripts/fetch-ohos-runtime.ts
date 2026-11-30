@@ -20,7 +20,7 @@ import { dirname, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { applyOhosDotEnv } from "./ohos-env.mjs";
+import { applyOhosDotEnv } from "./ohos-env.ts";
 
 const desktopRoot = resolve(import.meta.dirname, "..");
 const ohosRoot = resolve(desktopRoot, "ohos");
@@ -29,13 +29,18 @@ const ZIP_SHA256 = "5caab8b2ad33a1b9389abdc3d1d171c84e9dd66670adaf14c632ef1d0e95
 const DEFAULT_URL =
   "https://github.com/yuanbaobaoo/zcode-ohos/releases/download/tools/electron-ohos-v40.0.1.20260928.2.zip";
 
-// zip 内 tar.gz 中的路径前缀（libelectron_144.tar.gz 解出后的工程内位置）
+// zip 内 tar.gz 的路径前缀与各文件 sha256；启动器必须与 .so 同源（spec 01）。
 const TAR_PREFIX = "libelectron/ohos_hap/electron/libs/arm64-v8a";
 const TAR_RESFILE_PREFIX = "libelectron/ohos_hap/web_engine/src/main/resources/resfile";
-// 三件 .so 及其内容哈希（v40 构建的发布态；本基线无 io_uring 补丁，哈希即装机内容）。
-// electron 启动器：v40 起 utilityProcess 经 module.json5 的 electron_exec_path_ohos
-// 元数据 re-exec（指向 bundle/libs/arm64/electron），必须与 .so 同源同步放置。
-const FILES = [
+interface RuntimeAsset {
+  name: string;
+  sha256: string;
+  tarPrefix?: string;
+  resfile?: boolean;
+  path?: string;
+}
+
+const FILES: RuntimeAsset[] = [
   {
     name: "libelectron.so",
     sha256: "961fb4719a17eb56821bc7505762d538ca49d60a3f03efba80ebafa9ca78d63f",
@@ -62,8 +67,8 @@ const DEST_DIRS = [
 const LAUNCHER_DEST_DIRS = [resolve(ohosRoot, "entry/libs/arm64-v8a")];
 const RESFILE_DIR = resolve(ohosRoot, "web_engine/src/main/resources/resfile");
 
-// 与 .so 同源的 Chromium 资源；全部由本脚本从同一个 zip 提取，不再入库。
-const RESFILE_FILES = [
+// 与 .so 同源的 Chromium 资源；由本脚本从同一个 zip 提取，不入库。
+const RESFILE_FILES: RuntimeAsset[] = [
   {
     name: "chrome_100_percent.pak",
     resfile: true,
@@ -115,18 +120,18 @@ const RESFILE_FILES = [
     sha256: "34d4d9ebcd8841f2c34ccdbdcc00442bce76fae9b4de1da24c03c0ffb4e60503",
   },
 ];
-const ALL_FILES = [...FILES, ...RESFILE_FILES];
+const ALL_FILES: RuntimeAsset[] = [...FILES, ...RESFILE_FILES];
 
-function tarPrefixFor(file) {
+function tarPrefixFor(file: RuntimeAsset): string {
   return file.tarPrefix ?? (file.resfile ? TAR_RESFILE_PREFIX : TAR_PREFIX);
 }
 
-function destDirsFor(file) {
+function destDirsFor(file: RuntimeAsset): string[] {
   if (file.resfile) return [RESFILE_DIR];
   return file.name === "electron" ? LAUNCHER_DEST_DIRS : DEST_DIRS;
 }
 
-async function digestFile(path) {
+async function digestFile(path: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const chunk of createReadStream(path)) hash.update(chunk);
   return hash.digest("hex");
@@ -145,7 +150,7 @@ async function localFilesValid() {
   return true;
 }
 
-async function download(url, tempPath) {
+async function download(url: string, tempPath: string): Promise<void> {
   console.log(`[fetch-ohos-runtime] downloading ${url}`);
   if (url.startsWith("file://")) {
     const source = fileURLToPath(url);
@@ -179,12 +184,10 @@ async function download(url, tempPath) {
   await pipeline(body, createWriteStream(tempPath));
 }
 
-// zip → tar.gz → 运行时文件。用系统归档工具，免引入依赖：
-// macOS / CI Linux 有 unzip + GNU tar；Windows 没有 unzip，但自带 bsdtar（Win10 1803+）
-// 能直接读 zip，所以解外层容器按平台分流，内层 tar.gz 两边都用 tar。
-function extract(zipPath, workDir) {
+// 外层 zip 按平台解压（Windows 用 bsdtar），内层 tar.gz 统一用 tar（spec 01）。
+function extract(zipPath: string, workDir: string): Array<RuntimeAsset & { path: string }> {
   mkdirSync(workDir, { recursive: true });
-  const toArchivePath = (value) =>
+  const toArchivePath = (value: string): string =>
     process.platform === "win32" ? value.replaceAll("\\", "/") : value;
   const unpackZip =
     process.platform === "win32"
@@ -234,13 +237,13 @@ export function requireOhosRuntime(has = hasOhosRuntimeFiles) {
   if (!has()) {
     throw new Error(
       "OHOS Electron 运行时或 resfile 资源缺失。先运行 pnpm ohos:setup 一次备齐，" +
-        "或运行 packages/desktop/scripts/fetch-ohos-runtime.mjs 单独获取。",
+        "或运行 packages/desktop/scripts/fetch-ohos-runtime.ts 单独获取。",
     );
   }
 }
 
 export async function ensureOhosRuntime() {
-  // 镜像地址可来自仓库根 .env/.env.local（白名单见 ohos-env.mjs；真实环境变量优先）。
+  // 镜像地址可来自仓库根 .env/.env.local（白名单见 ohos-env.ts；真实环境变量优先）。
   await applyOhosDotEnv();
   if (await localFilesValid()) {
     console.log("[fetch-ohos-runtime] 运行时文件已存在且哈希匹配，跳过");

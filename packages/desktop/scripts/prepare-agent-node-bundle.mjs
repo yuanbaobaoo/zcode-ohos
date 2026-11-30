@@ -29,7 +29,7 @@ import {
   isHdcDirectBridgeEnabled,
   resolveHdcDirectPackageRoot,
   stageBundledHdcDirect,
-} from "./bundled-hdc-direct-assets.mjs";
+} from "./bundled-hdc-direct-assets.ts";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const desktopRoot = resolve(scriptDir, "..");
@@ -495,7 +495,6 @@ function stageBundledSkillPack() {
   }
   console.log(`[prepare:agent-bundle] staged bundled skill pack ${bundledSkillPack.stagedPath}`);
 }
-
 
 // 鸿蒙设备通道：官方 hdc server 在沙箱起不来，agent 用随包 hdc-direct 直连 hdcd。
 // 资产由上游仓库独立发版，版本与 sha256 固定；重复打包命中缓存。

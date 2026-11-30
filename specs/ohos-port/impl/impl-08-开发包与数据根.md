@@ -82,9 +82,9 @@ aa force-stop / aa start -b io.github.yuanbaobaoo.zcode.dev
 - 正式包走 `release` product：`pnpm ohos:bundle` 产出未签名 HAP，`pnpm ohos:sign --product release --signing release` 用用户自备的 `signingConfigs.release` 签名；CI 只出未签名包。
 - 窗口标题：桌面窗口标题跟随渲染页 `<title>`（Electron 默认行为），页面加载后会覆盖启动时的
   ability label，导致开发包的 dock/任务预览从 `ZCode-dev` 变回 `ZCode`。`ohos:run` 给
-  `build-ohos.mjs` 传 `--dev-identity`，只把 HAP 内组装副本的 `out/renderer/index.html`
+  `build-ohos.ts` 传 `--dev-identity`，只把 HAP 内组装副本的 `out/renderer/index.html`
   标题设为 `ZCode-dev`（幂等，不碰本地 `out/`）；正式打包不传该开关，标题保持 `ZCode`。
-- `--hqf` 增量（`run` 专用，实现见 `packages/desktop/scripts/ohos-hqf.mjs`）：产物目录 `entry/build/dev/outputs/dev/`；hqf 的打包与签名在 hvigor 里一步完成；`patch.json` 的 `bundleName` 取自 `AppScope/app.json5`（hvigor 不认 product 级覆盖），所以构建 hqf 期间临时改成开发包名、结束还原；`bm quickfix` 应用时不带 `-b`，依赖 hqf 自身身份，所以先按开发包名确认已安装，否则回落全量。
+- `--hqf` 增量（`run` 专用，实现见 `packages/desktop/scripts/ohos-hqf.ts`）：产物目录 `entry/build/dev/outputs/dev/`；hqf 的打包与签名在 hvigor 里一步完成；`patch.json` 的 `bundleName` 取自 `AppScope/app.json5`（hvigor 不认 product 级覆盖），所以构建 hqf 期间临时改成开发包名、结束还原；`bm quickfix` 应用时不带 `-b`，依赖 hqf 自身身份，所以先按开发包名确认已安装，否则回落全量。
 - 基线文件按包名分文件（`build/zcode-dev-baseline-<bundle>.json`），开发/正式互不影响无差异时早退。
 
 ### 模块名与升级安装
@@ -163,7 +163,7 @@ HAP 模块名固定为 `zcode`（与产品、bundleName 一致）。设备上若
 | 下游 | `packages/services/src/ohos/ohosUserShellEnv.ts`                                                                                                | host 入口按标记自设 dev 根（早于 shell 快照合并）      |
 | 下游 | `packages/desktop/src/main/desktopEarlyOhosEnvBootstrap.ts`                                                                                     | main：真实 home / 沙箱两分支应用 dev 根并打日志        |
 | 下游 | `packages/desktop/src/main/desktopOhosHomeGrant.ts`                                                                                             | 授权迁回后重设 dev 根                                  |
-| 下游 | `packages/desktop/scripts/ohos-dev-identity.mjs`、`build-ohos.mjs`                                                                              | dev 打包写身份标记                                     |
+| 下游 | `packages/desktop/scripts/ohos-dev-identity.ts`、`build-ohos.ts`                                                                              | dev 打包写身份标记                                     |
 | 门禁 | `architecture-policy.yaml`                                                                                                                      | `ohos-dev-data-root` 例外                              |
 | 测试 | `packages/services/test/ohosDevDataRoot.test.ts`、`packages/services/test/paths.test.ts`、`packages/desktop/scripts/ohos-dev-identity.test.mjs` | 标记识别、env 注入、根覆盖、标记写入                   |
 

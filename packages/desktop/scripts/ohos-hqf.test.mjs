@@ -11,7 +11,7 @@ import {
   loadBaseline,
   planHqf,
   saveBaseline,
-} from "./ohos-hqf.mjs";
+} from "./ohos-hqf.ts";
 
 const fixtures = [];
 afterEach(async () => {

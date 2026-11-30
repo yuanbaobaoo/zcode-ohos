@@ -25,18 +25,18 @@
 
 | 场景                     | versionName                 | versionCode   | 产物名                                          |
 | ------------------------ | --------------------------- | ------------- | ----------------------------------------------- |
-| `ohos:bundle`，patch = 4 | `4.0.0-ohos-patch4`         | 40,000,504    | `ZCode-4.0.0-patch4-ohos-arm64-unsigned.hap`    |
+| `ohos:bundle`，patch = 5 | `4.0.0-ohos-patch5`         | 40,000,505    | `ZCode-4.0.0-patch5-ohos-arm64-unsigned.hap`    |
 | `ohos:bundle`，patch = 0 | `4.0.0`（基线，不带补丁号） | 40,000,000    | `ZCode-4.0.0-ohos-arm64-unsigned.hap`           |
-| `ohos:run`（dev）        | `4.0.0-ohos-patch4-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
+| `ohos:run`（dev）        | `4.0.0-ohos-patch5-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
 
 - **versionCode 公式**：`(major*10000 + minor*100 + patch) * 1000 + seq`；seq 取值 base/dev = 0、fix = N（1–499）、patch = 500+N（501–999）。
-- **单调性**：`4.0.0-ohos-patch4` = 40,000,504 < `4.0.1` = 40,010,000，跨基线恒增；int32 范围内（major ≤ 214）。
+- **单调性**：`4.0.0-ohos-patch5` = 40,000,505 < `4.0.1` = 40,010,000，跨基线恒增；int32 范围内（major ≤ 214）。
 - **约束**：core 的 minor/patch ≤ 99、`ohos.patch` ≤ 499（versionCode 编码上限）；越界时构建脚本直接报错并提示先升 core。
 - **开发态**：`ohos:run` 不读也不改 `package.json`：versionName 取 `<versionName>-dev`，versionCode 固定 1,000,000,000（不随 patch 变化，保证同一身份内 dev 装机恒为升级）。
 
 ### tag 与发版
 
-发版 tag 按 `v<versionName>` 命名（如 `v4.0.0-ohos-patch4`、`v4.0.0`），CI 只从 `package.json` 读版本、**不校验 tag**。排序规则（`compareOhosReleaseVersions`）用于更新检查：
+发版 tag 按 `v<versionName>` 命名（如 `v4.0.0-ohos-patch5`、`v4.0.0`），CI 只从 `package.json` 读版本、**不校验 tag**。排序规则（`compareOhosReleaseVersions`）用于更新检查：
 
 1. 先比 semver 基线 `X.Y.Z`；
 2. 基线相同比后缀等级：**base = dev(0) < fix(1) < patch(2)**；
@@ -49,13 +49,13 @@
 1. 改 `package.json` 的 `ohos.patch`（同步上游后改 `version`，补丁序号按需归 1）；
 2. 写 `.github/release-notes/v<versionName>.md`；
 3. 提交代码，打同名 tag，push 代码与 tag；
-4. GitHub CI 被 tag 触发 → `pnpm ohos:bundle` → 产物名与安装包版本都来自 `package.json`。
+4. GitHub CI 被 tag 触发 → `pnpm ohos:release`（默认签名组无材料时出未签名包）→ 产物名与安装包版本都来自 `package.json`。
 
-产物名用 `ohosArtifactVersionFromTag()` 把 tag 转成 `4.0.0-patch4` 形式，与 tag 里 `-ohos-` 的位置解耦。
+产物名用 `ohosArtifactVersionFromTag()` 把 tag 转成 `4.0.0-patch5` 形式，与 tag 里 `-ohos-` 的位置解耦。
 
 ### 客户端当前版本
 
-main 运行时从 `out/metadata/build-meta.json` 的 `ohosReleaseVersion` 读（`about.ts` 的 `readBuildMetadata()` 是现成模式），**不用 `app.getVersion()`**——OHOS 的 Electron 移植层对这个值的行为没验证过：实测返回 `0.0.0-no-git-tag-found`。`ohos:bundle` 把 `package.json` 派生的 tag（如 `v4.0.0-ohos-patch4`）写进该字段，本地无 tag 构建同样有真实版本；`ohos:run` 的 dev 构建不写（保持 null）。
+main 运行时从 `out/metadata/build-meta.json` 的 `ohosReleaseVersion` 读（`about.ts` 的 `readBuildMetadata()` 是现成模式），**不用 `app.getVersion()`**——OHOS 的 Electron 移植层对这个值的行为没验证过：实测返回 `0.0.0-no-git-tag-found`。`ohos:bundle` 把 `package.json` 派生的 tag（如 `v4.0.0-ohos-patch5`）写进该字段，本地无 tag 构建同样有真实版本；`ohos:run` 的 dev 构建不写（保持 null）。
 
 值为 null（开发态）时更新检查直接禁用；调试想强制一个版本，用 `ZCODE_OHOS_UPDATE_DEV_VERSION`。
 

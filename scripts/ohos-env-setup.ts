@@ -1,10 +1,5 @@
 #!/usr/bin/env node
-// OHOS 构建输入脚手架。三个入口，职责分开：
-//   pnpm install（默认 check）：只判断输入是否齐备，不写盘、不下载，永远退出 0；
-//   pnpm ohos:check（--check）：同一套判断，缺任一输入时退出 1，供 CI/预检当门禁；
-//   pnpm ohos:setup（--install）：检测 → 必要时下载 → 把 CLT 路径写进仓库根 .env。
-// 三类输入：command-line-tools、Electron 运行时（约 368MB）、原生编译输入（Node 头文件 + sqlite 源，约 13MB）。
-// 构建脚本只校验（require*）；下载只发生在本脚本的 install 模式。
+// OHOS 构建输入脚手架：check 只判断，install 才下载/写 .env（spec 01）。
 
 import { copyFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -15,30 +10,32 @@ import {
   ensureCommandLineTools,
   findCachedCommandLineTools,
   OHOS_CLT_CACHE_ROOT,
-} from "../packages/desktop/scripts/ohos-clt.mjs";
+} from "../packages/desktop/scripts/ohos-clt.ts";
 import {
   persistOhosDotEnvValue,
   readOhosDotEnvValue,
   resolveCltTool,
   resolveCommandLineToolsRoot,
-} from "../packages/desktop/scripts/ohos-env.mjs";
+} from "../packages/desktop/scripts/ohos-env.ts";
 import {
   ensureOhosRuntime,
   hasOhosRuntimeFiles,
-} from "../packages/desktop/scripts/fetch-ohos-runtime.mjs";
+} from "../packages/desktop/scripts/fetch-ohos-runtime.ts";
 import {
   ensureNodeHeaders,
   ensureSqliteSources,
   findNodeHeaders,
   findSqliteSources,
-} from "../packages/desktop/scripts/ohos-native-deps.mjs";
+} from "../packages/desktop/scripts/ohos-native-deps.ts";
 
 const repoRoot = resolve(import.meta.dirname, "..");
 const LABELS = Object.freeze({ check: "[ohos:check]", install: "[ohos:setup]" });
 const DOTENV_KEY = "DEVECO_CLI_CLT_PATH";
-// 与 fetch-ohos-runtime.mjs / ohos-native-deps.mjs 的下载物对应，只用于提示体积。
+// 与 fetch-ohos-runtime.ts / ohos-native-deps.ts 的下载物对应，只用于提示体积。
 const RUNTIME_SIZE = "约 368MB";
 const NATIVE_INPUT_SIZE = "约 13MB";
+
+type SetupMode = "check" | "install";
 
 export const SETUP_MODES = Object.freeze(["check", "install"]);
 
@@ -49,7 +46,12 @@ export function resolveSetupDecision({
   ci = false,
   configuredPath = null,
   foundRoot = null,
-} = {}) {
+}: {
+  mode?: string;
+  ci?: boolean;
+  configuredPath?: string | null;
+  foundRoot?: string | null;
+} = {}): string {
   if (mode === "check") {
     if (ci) return "skip-ci";
     if (configuredPath) return "configured";
@@ -61,11 +63,16 @@ export function resolveSetupDecision({
   return "provision";
 }
 
-export function formatApproxSize(bytes) {
+export function formatApproxSize(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)}GB`;
 }
 
-export function describeProvisionPlan(plan = cltArchivePlan()) {
+export function describeProvisionPlan(plan = cltArchivePlan()): {
+  version: string;
+  size: string;
+  parts: number;
+  cacheDir: string;
+} | null {
   return plan
     ? {
         version: plan.version,
@@ -78,9 +85,15 @@ export function describeProvisionPlan(plan = cltArchivePlan()) {
 
 // 只读取，不改动 .env：.env 里的路径同样要过存在性校验，避免旧值把人引到空目录。
 // 环境变量由调用方传入（用例不能依赖宿主 export）。
-function readConfiguredPath(root, fromEnv = null) {
+interface ConfiguredPath {
+  value: string | null;
+  source: string | null;
+  stale?: string | null;
+}
+
+function readConfiguredPath(root: string, fromEnv: string | null = null): ConfiguredPath {
   const fromDotEnv = readOhosDotEnvValue(DOTENV_KEY, { root });
-  const candidates = [
+  const candidates: ConfiguredPath[] = [
     { value: fromEnv, source: "env" },
     { value: fromDotEnv, source: "dotenv" },
   ];
@@ -90,7 +103,13 @@ function readConfiguredPath(root, fromEnv = null) {
   return { value: null, source: fromDotEnv ? "dotenv" : null, stale: fromDotEnv };
 }
 
-function ensureDotEnv(root, { log = console.log, label = LABELS.install } = {}) {
+function ensureDotEnv(
+  root: string,
+  {
+    log = console.log,
+    label = LABELS.install,
+  }: { log?: (message: string) => void; label?: string } = {},
+): string {
   const dotEnvPath = join(root, ".env");
   const examplePath = join(root, ".env.example");
   if (existsSync(dotEnvPath) || !existsSync(examplePath)) return dotEnvPath;
@@ -99,7 +118,10 @@ function ensureDotEnv(root, { log = console.log, label = LABELS.install } = {}) 
   return dotEnvPath;
 }
 
-function cltStatus(configured, foundRoot) {
+function cltStatus(
+  configured: ConfiguredPath,
+  foundRoot: string | null,
+): { ready: boolean; text: string } {
   if (configured.value) {
     const origin = configured.source === "env" ? "环境变量" : ".env";
     return { ready: true, text: `已配置 ${configured.value}（来源：${origin}）` };
@@ -126,11 +148,29 @@ export async function main({
     await ensureNodeHeaders();
     await ensureSqliteSources();
   },
-} = {}) {
+}: {
+  mode?: string;
+  strict?: boolean;
+  log?: (message: string) => void;
+  warn?: (message: string) => void;
+  root?: string;
+  envPath?: string | null;
+  discover?: () => string | null;
+  cached?: () => string | null;
+  ensure?: typeof ensureCommandLineTools;
+  runtimeReady?: () => boolean;
+  nativeInputsReady?: () => boolean;
+  ensureRuntime?: () => Promise<unknown>;
+  ensureNativeInputs?: () => Promise<unknown>;
+} = {}): Promise<number> {
   if (!SETUP_MODES.includes(mode)) throw new Error(`未知模式：${mode}`);
 
-  const label = LABELS[mode];
-  const configured = readConfiguredPath(root, envPath);
+  const label = mode === "install" ? LABELS.install : LABELS.check;
+  const configured = readConfiguredPath(root, envPath ?? undefined) as {
+    value: string | null;
+    source: string | null;
+    stale?: string | null;
+  };
   const foundRoot = configured.value ? null : (cached() ?? discover());
   const clt = cltStatus(configured, foundRoot);
   const runtime = runtimeReady();
@@ -154,7 +194,7 @@ export async function main({
     log(
       `${label}   · 一次备齐：pnpm ohos:setup（CLT 2.1–2.7GB + 运行时 ${RUNTIME_SIZE} + 原生输入 ${NATIVE_INPUT_SIZE}）`,
     );
-    log(`${label}   · 自行下载：CLT 写进 .env 的 ${DOTENV_KEY}；运行时用 fetch-ohos-runtime.mjs`);
+    log(`${label}   · 自行下载：CLT 写进 .env 的 ${DOTENV_KEY}；运行时用 fetch-ohos-runtime.ts`);
     return strict ? 1 : 0;
   }
 
@@ -218,20 +258,20 @@ export async function main({
   return 0;
 }
 
-function parseArgs(argv) {
+function parseArgs(argv: string[]): { mode: SetupMode | "help"; strict?: boolean } {
   if (argv.includes("--help") || argv.includes("-h")) return { mode: "help" };
   if (argv.includes("--install")) return { mode: "install", strict: true };
   if (argv.includes("--check")) return { mode: "check", strict: true };
   return { mode: "check", strict: false };
 }
 
-function printHelp(log = console.log) {
+function printHelp(log: (message: string) => void = console.log): void {
   log("用法：");
   log(
-    "  node scripts/ohos-env-setup.mjs              # 只检测，永远退出 0（pnpm install 的 postinstall）",
+    "  node scripts/ohos-env-setup.ts              # 只检测，永远退出 0（pnpm install 的 postinstall）",
   );
-  log("  node scripts/ohos-env-setup.mjs --check      # 只检测，缺输入退出 1（pnpm ohos:check）");
-  log("  node scripts/ohos-env-setup.mjs --install    # 备齐三类输入（pnpm ohos:setup）");
+  log("  node scripts/ohos-env-setup.ts --check      # 只检测，缺输入退出 1（pnpm ohos:check）");
+  log("  node scripts/ohos-env-setup.ts --install    # 备齐三类输入（pnpm ohos:setup）");
   log("");
   log(
     "检测链：DEVECO_CLI_CLT_PATH（环境变量或 .env）> PATH 反推 > 项目缓存；只有 --install 会下载。",
@@ -248,7 +288,7 @@ if (isEntrypoint) {
       process.exitCode = await main(options);
     } catch (error) {
       // postinstall 永远不让 install 失败；--check / --install 才把错误暴露成退出码。
-      const label = LABELS[options.mode] ?? "[ohos]";
+      const label = LABELS[options.mode];
       console.warn(
         `${label} 检查失败${options.strict ? "" : "（忽略，不影响安装）"}：${
           error instanceof Error ? error.message : error

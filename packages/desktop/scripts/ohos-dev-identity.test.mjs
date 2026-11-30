@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { applyDevWindowTitle, writeDevIdentityMarker } from "./ohos-dev-identity.mjs";
+import { applyDevWindowTitle, writeDevIdentityMarker } from "./ohos-dev-identity.ts";
 
 const fixtures = [];
 afterEach(async () => {

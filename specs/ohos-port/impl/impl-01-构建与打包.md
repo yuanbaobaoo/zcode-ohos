@@ -22,16 +22,16 @@ macOS / Linux / Windows 三个平台的开发者流程完全一致：`pnpm insta
 
 | 场景                                | versionName                 | versionCode   | 产物名                                          |
 | ----------------------------------- | --------------------------- | ------------- | ----------------------------------------------- |
-| `ohos:bundle`（release），patch = 4 | `4.0.0-ohos-patch4`         | 40,000,504    | `ZCode-4.0.0-patch4-ohos-arm64-unsigned.hap`    |
+| `ohos:bundle`（release），patch = 5 | `4.0.0-ohos-patch5`         | 40,000,505    | `ZCode-4.0.0-patch5-ohos-arm64-unsigned.hap`    |
 | `ohos:bundle`（release），patch = 0 | `4.0.0`（基线，不带补丁号） | 40,000,000    | `ZCode-4.0.0-ohos-arm64-unsigned.hap`           |
-| `ohos:run`（dev）                   | `4.0.0-ohos-patch4-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
+| `ohos:run`（dev）                   | `4.0.0-ohos-patch5-dev`     | 1,000,000,000 | 不产资产，包名 `…zcode.dev`、桌面名 `ZCode-dev` |
 
 `pnpm ohos:bundle` 默认就是正式包：`ohos:bundle` 这行脚本在 `package.json` 里自带 `--env production`，
 构建脚本本身不写任何默认环境。要打测试后端的包：
 
 ```bash
 pnpm ohos:bundle              # 正式包（脚本里的 --env production），版本取自 package.json
-pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode Preview-…）
+pnpm ohos:bundle -- --env test   # 临时覆盖成测试后端（产物名变 ZCode Preview-…）
 ```
 
 改默认环境就改 `package.json` 的 `ohos:bundle` 脚本，而不是改构建脚本。
@@ -41,12 +41,12 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 越界时构建脚本直接报错。`ohos.patch` 表示**当前已发版**的补丁序号；发版时先改这个字段再打 tag。
 开发模式只读不改，不会动 `package.json`。
 
-发版流程（CI 不计算版本，只执行 `ohos:bundle`）：
+发版流程（CI 不计算版本，只执行 `ohos:release`）：
 
 1. 改 `package.json` 的 `ohos.patch`（同步上游后改 `version`，此时补丁序号按需归 1）；
 2. 写 `.github/release-notes/v<versionName>.md`；
 3. 提交代码，打同名 tag，push 代码与 tag；
-4. GitHub CI 被 tag 触发 → 直接 `pnpm ohos:bundle` → 产物名与安装包版本都来自 `package.json`。
+4. GitHub CI 被 tag 触发 → `pnpm ohos:release`（默认签名组无材料时出未签名包）→ 产物名与安装包版本都来自 `package.json`。
 
 发版 tag 按 `v<versionName>` 命名。CI 只从 `package.json` 读版本，不校验 tag。
 
@@ -54,7 +54,7 @@ pnpm ohos:bundle --env test   # 临时覆盖成测试后端（产物名变 ZCode
 默认的正式包也会被打成 `ZCode Preview` 身份（两轴约定见
 [`desktop-product-identity.mjs`](../../../packages/desktop/scripts/desktop-product-identity.mjs)）。
 `pnpm ohos:bundle` 会用脚本里的 `--env` 显式覆盖 `ZCODE_ENV`，所以 shell 里残留的 `ZCODE_ENV`
-不会悄悄改变产物；但直接 `node packages/desktop/scripts/bundle-ohos.mjs` 时不带 `--env`，
+不会悄悄改变产物；但直接 `node packages/desktop/scripts/bundle-ohos.ts` 时不带 `--env`，
 就跟随环境变量（未设置按 `test` 处理）。
 
 ### product 与产物路径
@@ -98,13 +98,13 @@ product/target 的条目在 `build-profile.template.json5` 与 `entry/build-prof
 不会在构建中途开始下载 2GB 级工具链。另外两类输入（Electron 运行时、原生编译输入）同一规则：
 `ohos:setup` 取，构建期只校验。
 
-发现逻辑（第 1–2 步）在 `packages/desktop/scripts/ohos-env.mjs`，与 tesslo 项目的解析链
-（`commandLineToolCandidates` 同策略）对齐；缓存与下载（第 3–4 步）在 `ohos-clt.mjs`。不做 `~/command-line-tools`
+发现逻辑（第 1–2 步）在 `packages/desktop/scripts/ohos-env.ts`，与 tesslo 项目的解析链
+（`commandLineToolCandidates` 同策略）对齐；缓存与下载（第 3–4 步）在 `ohos-clt.ts`。不做 `~/command-line-tools`
 这类机器路径猜测——没有生产者的落点只会误导。
 
 ### `.env` 与工具链脚手架
 
-`.env`（不入库）是 CLT 路径的唯一落盘处。[scripts/ohos-env-setup.mjs](../../../scripts/ohos-env-setup.mjs)
+`.env`（不入库）是 CLT 路径的唯一落盘处。[scripts/ohos-env-setup.ts](../../../scripts/ohos-env-setup.ts)
 把「判断」和「获取」拆成两个入口，职责不重叠：
 
 | 触发                                          | 行为                                                                                                |
@@ -153,28 +153,34 @@ stdin/stdout 都是 TTY，被 agent / IDE 的管道接管时都不是。按 TTY 
 
 实现落点（改行为只改这些地方）：
 
-- `ohos-env.mjs`：CLT 根与工具入口解析（`resolveCltTool` / `resolveCltHdc`）、跨平台 spawn（`spawnCltTool`）；
-- `ohos-clt.mjs`：CLT 的「已装 > 项目缓存」发现链（`requireCommandLineTools`）与下载实现
+- `ohos-env.ts`：CLT 根与工具入口解析（`resolveCltTool` / `resolveCltHdc`）、跨平台 spawn（`spawnCltTool`）；
+- `ohos-clt.ts`：CLT 的「已装 > 项目缓存」发现链（`requireCommandLineTools`）与下载实现
   （`ensureCommandLineTools`，只由 `pnpm ohos:setup` 调用），三平台同一实现；
-- `build-ohos-native.mjs`：`zcode_sqlite.node` / `ohos_asset_keyring.node` / `libzcode_exec_shim.so` 的**唯一**编译实现，
+- `build-ohos-native.ts`：`zcode_sqlite.node` / `ohos_asset_keyring.node` / `libzcode_exec_shim.so` 的**唯一**编译实现，
   `native/*/build.sh` 退化为 POSIX/CI 的薄入口，避免两套参数漂移；
-- `ohos-native-deps.mjs`：原生编译输入（Node 头文件 / sqlite 融合源）的缓存与获取，见下节；
-- `fetch-ohos-runtime.mjs`：运行时 zip 的解包与复制；
-- `bundle-ohos.mjs` / `build-ohos.mjs` / `dev-ohos.mjs`：编排，只调用上面几个模块。
+- `ohos-native-deps.ts`：原生编译输入（Node 头文件 / sqlite 融合源）的缓存与获取，见下节；
+- `fetch-ohos-runtime.ts`：运行时 zip 的解包与复制；
+- `bundle-ohos.ts` / `build-ohos.ts` / `dev-ohos.ts`：编排，只调用上面几个模块。
 
 命令分组：OHOS 相关 pnpm 脚本统一用 `ohos:<动作>`（`ohos:setup` / `ohos:check` / `ohos:run` /
 `ohos:bundle`），不使用 `<动作>:…:ohos` 形式。
 
-命名口径（新增脚本按此选名）：`<动作>-ohos.mjs` 是**命令入口**，与 pnpm 脚本对应
-（`ohos:run` → `dev-ohos.mjs`、`ohos:bundle` → `bundle-ohos.mjs`），并登记到 `knip.json` 的 `entry`；
-`ohos-<主题>.mjs` 是**被入口 import 的适配模块**（env / clt / native-deps / version / dev-identity），
-没有 CLI 入口。`build-ohos-native.mjs`、`fetch-ohos-runtime.mjs` 同样是入口，保持"动作在前"。
+OHOS 自有脚本统一为 TypeScript（`strict`，无隐式 any 例外），由 Node 24 原生类型剥离直接执行
+（`node x.ts`，无额外 runner）；`pnpm typecheck` 包含 `packages/desktop/scripts/tsconfig.json`。
+
+上游 ZCode 已有的脚本（`bundle.mjs`、`prepare-agent-node-bundle.mjs`）保持 `.mjs`，不转 TypeScript；
+只把其中指向 OHOS 实现的路径改成 `.ts`（Node 24 允许 `.mjs` 直接 import/spawn `.ts`），不新增 shim 文件。
+
+命名口径（新增脚本按此选名）：`<动作>-ohos.ts` 是**命令入口**，与 pnpm 脚本对应
+（`ohos:run` → `dev-ohos.ts`、`ohos:bundle` → `bundle-ohos.ts`），并登记到 `knip.json` 的 `entry`；
+`ohos-<主题>.ts` 是**被入口 import 的适配模块**（env / clt / native-deps / version / dev-identity），
+没有 CLI 入口。`build-ohos-native.ts`、`fetch-ohos-runtime.ts` 同样是入口，保持"动作在前"。
 
 ### 原生编译输入从哪来（Node 头文件 / sqlite 融合源）
 
 三个原生产物要编译，但有两样输入仓库**不收录**：`sqlite3.c`（被 `native/ohos-zcode-sqlite/.gitignore`
 排除）和 `node_api.h`（属于本机 Node 安装内容）。为它们新增环境变量是不可接受的——打包命令没法表达，
-`.env` 也不该堆机器路径。由 `ohos-native-deps.mjs` 统一处理：
+`.env` 也不该堆机器路径。由 `ohos-native-deps.ts` 统一处理：
 
 | 输入          | 查找顺序                                                                                                                                         | 缺失时                                                                                                                |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
@@ -185,7 +191,7 @@ stdin/stdout 都是 TTY，被 agent / IDE 的管道接管时都不是。按 TTY 
 获取入口是 `pnpm ohos:setup`（内部调 `ensureNodeHeaders` / `ensureSqliteSources`）；构建期用
 `requireNodeHeaders` / `requireSqliteSources` 只做校验，不联网。
 CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <目录>`，等价 `--sqlite-src`），
-其余情况一律走上面的默认链。手工预热缓存：`node packages/desktop/scripts/ohos-native-deps.mjs`。
+其余情况一律走上面的默认链。手工预热缓存：`node packages/desktop/scripts/ohos-native-deps.ts`。
 
 未验证项（Windows 只做了构建机侧的脚本级验证，装机行为仍需真机确认）：
 
@@ -200,7 +206,7 @@ CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <�
 
 ### Windows 环境实测记录（2026-11，CLT Windows x64 26.0.0.865）
 
-- CLT 由 `ohos-clt.mjs` 自动获取：GitCode `ohos-tools` Release `v26.0` 的
+- CLT 由 `ohos-clt.ts` 自动获取：GitCode `ohos-tools` Release `v26.0` 的
   `commandline-tools-windows-x64-26.0.0.865.zip.part1` / `.part2`（各 1298MB），逐卷 sha256 校验后流式
   合并、解压到 `packages/desktop/.cache/ohos-clt/26.0.0.865/`。
 - Windows 包与 POSIX 包的**目录事实**不同，适配依据就在这里：`bin/` 只有 `.bat`（没有无扩展名的
@@ -218,7 +224,7 @@ CI 仍可用位置参数指定融合源（`native/ohos-zcode-sqlite/build.sh <�
 
 ### Electron 运行时从哪来
 
-`fetch-ohos-runtime.mjs` 从 GitHub Release `tools` 下载 `electron-ohos-v40.0.1.20260928.2.zip`
+`fetch-ohos-runtime.ts` 从 GitHub Release `tools` 下载 `electron-ohos-v40.0.1.20260928.2.zip`
 （华为官方原包，368MB，解开后里面还有一层 `libelectron_144.tar.gz`），校验 sha256 后解出
 `libelectron.so` / `libadapter.so` / `libffmpeg.so`、启动器，以及 resfile 的 pak、icudtl、快照、
 locales、vulkan。获取入口是 `pnpm ohos:setup`（也可单独跑该脚本）；构建命令只做存在性校验，
@@ -263,9 +269,9 @@ CI 配置在 `.github/workflows/ohos-hap.yml`，要点：
   （`commandline-tools-linux-x64-26.0.0.851.zip.part1/part2`，`cat` 合并），sha256 锁定校验；
   `OHOS_CLT_URL` 可以覆盖成任意整包直链。CI 自己装好 CLT 并设 `DEVECO_CLI_CLT_PATH`，
   所以 `postinstall` 的环境检查在 CI 里跳过（`CI` 变量），流水线不会重复下载。
-- 同一批资产也是本地自动获取的来源：`ohos-clt.mjs` 里按平台 pin 了 windows-x64（26.0.0.865）、
+- 同一批资产也是本地自动获取的来源：`ohos-clt.ts` 里按平台 pin 了 windows-x64（26.0.0.865）、
   linux-x64（26.0.0.851）、darwin-arm64（26.0.0.865）的分卷名与 sha256。**升级 CLT 时这两处
-  （CI workflow 与 `ohos-clt.mjs`）必须一起改**，否则本地/CI 会取到不同版本。
+  （CI workflow 与 `ohos-clt.ts`）必须一起改**，否则本地/CI 会取到不同版本。
 - 同一个 Release 里还托管了 HarmonyOS(aarch64) 的 CLT 分卷（例如
   `commandline-tools-harmonyos-26.0.0.201.tar.gz.part00/part01`），仅归档、未纳入自动获取清单
   （鸿蒙 PC 是部署目标，不是构建机）。直链必须是
@@ -291,7 +297,7 @@ CI 配置在 `.github/workflows/ohos-hap.yml`，要点：
 | 组装产物             | `web_engine/src/main/resources/resfile/resources/`                                                                                                                                           |
 | Electron 运行时      | 三件 .so、启动器、`chrome_*.pak`、`icudtl.dat`、`resources.pak`、快照、`locales/*.pak`、`vulkan/`；`hnp/lib/arm64-v8a/` 下的 .so 副本由脚本同步                                              |
 | HAP 资源             | `config/`、`glm/`、`tools/`、`icon.png` 由 build-ohos 硬校验后 staged，缺 glm/tools 直接失败（`--skip-agent` 只跳 glm），免得产出装机不可用的包                                              |
-| 原生适配产物         | `zcode_sqlite.node`、`ohos_asset_keyring.node`、`libzcode_exec_shim.so`，由 build-ohos.mjs 按需编译并拷进 HAP libs                                                                           |
+| 原生适配产物         | `zcode_sqlite.node`、`ohos_asset_keyring.node`、`libzcode_exec_shim.so`，由 build-ohos.ts 按需编译并拷进 HAP libs                                                                           |
 
 **入库**：源码与模板（`build.sh`、`.cpp`、`build-profile.template.json5`、字体与 OFL 等），
 锁文件（`pnpm-lock.yaml`、`oh-package-lock.json5`）保留以保证可复现。
@@ -321,7 +327,7 @@ pnpm ohos:release -- --signing release  # 正式发布（固定 production；必
 - `bundle` 用 `-p properties.enableSignTask=false` 关掉 hvigor 签名，只出 `*-unsigned.hap`；
   `sign` 再跑一次 `assembleHap`，命中增量后只重跑 SignHap（实测 ~4s）。
 - `--hqf` 是 `run` 的增量分支：hqf 的打包与签名在 hvigor 里不可拆（SignHqf 由 signingConfig
-  是否存在决定），实现集中在 `packages/desktop/scripts/ohos-hqf.mjs`；无基线、未安装、有删除、
+  是否存在决定），实现集中在 `packages/desktop/scripts/ohos-hqf.ts`；无基线、未安装、有删除、
   超阈值（200 文件 / 50MB）或 quickfix 失败时自动回退全量。
 - `--build` 必须隐含 agent 重建：glm 默认从 `bundled-agents` 的已有产物 stage，漏掉这一步会把
   `apps/zcode-cli` 的改动静默撤掉（官方插件会整体消失）。
@@ -329,17 +335,17 @@ pnpm ohos:release -- --signing release  # 正式发布（固定 production；必
 手动分步（正式身份，product=release）：
 
 ```bash
-node packages/desktop/scripts/bundle-ohos.mjs
+node packages/desktop/scripts/bundle-ohos.ts
 cd packages/desktop/ohos && hvigorw assembleHap --mode module -p product=release -p buildMode=debug -p properties.enableSignTask=false --no-daemon
-node packages/desktop/scripts/sign-ohos.mjs --product release --signing release
+node packages/desktop/scripts/sign-ohos.ts --product release --signing release
 hdc install -r packages/desktop/ohos/entry/build/release/outputs/release/zcode-release-signed.hap
 ```
 
 手动分步（开发身份，product=dev，身份表见 [impl-08](impl-08-开发包与数据根.md)）：
 
 ```bash
-node packages/desktop/scripts/bundle-ohos.mjs --product dev
-node packages/desktop/scripts/sign-ohos.mjs --product dev --signing dev
+node packages/desktop/scripts/bundle-ohos.ts --product dev
+node packages/desktop/scripts/sign-ohos.ts --product dev --signing dev
 hdc install -r packages/desktop/ohos/entry/build/dev/outputs/dev/zcode-dev-signed.hap
 hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 ```
@@ -354,9 +360,9 @@ hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 | `aa start` 报 10106102                                                       | 设备锁屏。developer mode 不会自动解锁，手动解锁后重试                                                                                                                                    |
 | 看不到应用日志                                                               | console.log 进 hilog（tag `Electron`），默认缓冲几十秒就被系统日志滚没。先 `hdc shell "hilog -G 16M"`，再 `hdc shell "hilog -x -T Electron"`                                             |
 | HAP libs 里 .node/.so 的 md5 对不上                                          | hvigor 会 strip 去符号，正常现象。对账用行为验证，别按 md5 判断产物是否更新                                                                                                              |
-| 报「没有 `<平台>` 的 command-line-tools 自动获取源」                         | 当前平台/架构不在自动获取清单里（清单见 `ohos-clt.mjs`）。手动装 CLT 后设 `DEVECO_CLI_CLT_PATH` 或把 `bin/` 加进 PATH                                                                    |
-| 构建报「Electron 运行时或 resfile 资源缺失」                                 | 构建期只校验不下载：先跑 `pnpm ohos:setup`（或单跑 `fetch-ohos-runtime.mjs`）                                                                                                            |
-| 构建报「未找到 Node 头文件 / sqlite 融合源」                                 | 同上：`pnpm ohos:setup` 一并备齐原生编译输入（约 13MB），也可手工预热 `ohos-native-deps.mjs`                                                                                             |
+| 报「没有 `<平台>` 的 command-line-tools 自动获取源」                         | 当前平台/架构不在自动获取清单里（清单见 `ohos-clt.ts`）。手动装 CLT 后设 `DEVECO_CLI_CLT_PATH` 或把 `bin/` 加进 PATH                                                                    |
+| 构建报「Electron 运行时或 resfile 资源缺失」                                 | 构建期只校验不下载：先跑 `pnpm ohos:setup`（或单跑 `fetch-ohos-runtime.ts`）                                                                                                            |
+| 构建报「未找到 Node 头文件 / sqlite 融合源」                                 | 同上：`pnpm ohos:setup` 一并备齐原生编译输入（约 13MB），也可手工预热 `ohos-native-deps.ts`                                                                                             |
 | 报 `require is not defined in ES module scope`（`hvigorw.js` / `pm-cli.js`） | CLT 缓存目录缺 CJS 标记：仓库根是 `"type":"module"`。删掉 `packages/desktop/.cache/ohos-clt` 重跑，或在 `<版本>/package.json` 写 `{"type":"commonjs"}`（脚本会自动补，手工拷贝的包不会） |
 | `pnpm ohos:setup` 后多出 `.env`                                              | 预期行为：脚手架生成/回写 CLT 路径。`.env` 已 gitignore，不要提交                                                                                                                        |
 | Windows 报「未找到 command-line-tools（hvigorw）」                           | 手工准备过 CLT 但位置不对：`DEVECO_CLI_CLT_PATH` 要指向 `bin/` 的上一级（Windows 包入口是 `bin\hvigorw.bat`）。不设也行——`pnpm ohos:setup` 会取                                          |
@@ -367,12 +373,12 @@ hdc shell "aa start -a EntryAbility -b io.github.yuanbaobaoo.zcode.dev"
 
 | 端口 | 归谁                                                                              | 怎么用                                                                                                                                                              |
 | ---- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 9229 | renderer 的 Chromium DevTools（main 启动时设置的 `--remote-debugging-port=9229`） | `hdc fport tcp:9229 tcp:9229` 后开 `chrome://inspect`，能取 DOM 和 Performance trace；仓库的真机 UI 自动化（`ohos-device-cdp.mjs` 的 `ZCODE_CDP_BASE`）默认连这个口 |
+| 9229 | renderer 的 Chromium DevTools（main 启动时设置的 `--remote-debugging-port=9229`） | `hdc fport tcp:9229 tcp:9229` 后开 `chrome://inspect`，能取 DOM 和 Performance trace；仓库的真机 UI 自动化（`ohos-device-cdp.ts` 的 `ZCODE_CDP_BASE`）默认连这个口 |
 | 9330 | main 进程的 Node inspector（厂商默认参数 `--inspect=9330`）                       | 需要调试 main 时单独 fport                                                                                                                                          |
 
 厂商默认参数里的 `--inspect`（默认 127.0.0.1:9229）会抢占 9229，导致
 `remote-debugging-port` 绑定失败，`chrome://inspect` 里只能看到 `node.js/…` 的 Node target，
-`ohos-device-cdp.mjs` 报 `no page target`（真机实测确认）。因此 `--inspect` 固定在 9330，9229 留给
+`ohos-device-cdp.ts` 报 `no page target`（真机实测确认）。因此 `--inspect` 固定在 9330，9229 留给
 renderer。
 
-真机 UI 自动化的用法见 `packages/desktop/scripts/ohos-device-cdp.mjs` 头注。
+真机 UI 自动化的用法见 `packages/desktop/scripts/ohos-device-cdp.ts` 头注。

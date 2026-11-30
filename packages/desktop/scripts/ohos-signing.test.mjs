@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { devSigningProblem, readDebugProfile, readSigningMaterialState } from "./ohos-signing.mjs";
-import { withAppBundleName } from "./ohos-version.mjs";
+import { devSigningProblem, readDebugProfile, readSigningMaterialState } from "./ohos-signing.ts";
+import { withAppBundleName } from "./ohos-version.ts";
 
 const fixtures = [];
 afterEach(async () => {

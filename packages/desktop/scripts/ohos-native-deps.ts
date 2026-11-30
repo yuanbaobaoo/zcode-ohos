@@ -1,14 +1,5 @@
 #!/usr/bin/env node
-// OHOS 原生编译输入（Node 头文件 / sqlite 融合源）的项目内缓存与自动获取。
-//
-// 为什么需要它：三个 native 产物要编译，但这两样输入仓库不收录——sqlite3.c 被
-// native/ohos-zcode-sqlite/.gitignore 排除，node_api.h 属于本机 Node 安装内容。过去靠
-// shell 变量 NODE_INCLUDE 和位置参数传路径，而 `pnpm ohos:bundle` 没法表达这些，
-// 只能手工准备。现在统一落到 packages/desktop/.cache/ohos-native/（仓库 .gitignore 里
-// 的 `.cache` 规则已覆盖），缺失时按 sha256 校验后自动下载，缓存命中即跳过。思路与
-// fetch-ohos-runtime.mjs 一致：下载物永远不入库，但取回方式是可复现的。
-//
-// 用法：node packages/desktop/scripts/ohos-native-deps.mjs   # 预热缓存并打印两个路径
+// OHOS 原生编译输入（Node 头文件 / sqlite 源）的缓存与下载（spec 01）。
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -42,13 +33,13 @@ const SQLITE_AMALGAMATION = Object.freeze({
 // 先国内镜像，失败再退官方 dist；两者都用官方 SHASUMS256.txt 校验。
 const NODE_HEADER_BASES = ["https://npmmirror.com/mirrors/node", "https://nodejs.org/dist"];
 
-function log(message) {
+function log(message: string): void {
   console.log(`[ohos-native-deps] ${message}`);
 }
 
 // 传入的路径串可能来自另一个平台（例如用例给 Windows 字符串），因此按 platform 选路径实现，
 // 不能跟随宿主，否则纯函数在 POSIX 上测不出 Windows 行为。
-function pathForPlatform(platform) {
+function pathForPlatform(platform: NodeJS.Platform): typeof posix | typeof win32 {
   return platform === "win32" ? win32 : posix;
 }
 
@@ -56,27 +47,32 @@ export function nodeHeadersCacheDir({
   version = process.versions.node,
   cacheRoot = OHOS_NATIVE_CACHE_ROOT,
   platform = process.platform,
-} = {}) {
+}: { version?: string; cacheRoot?: string; platform?: NodeJS.Platform } = {}): string {
   return pathForPlatform(platform).join(cacheRoot, "node-headers", `node-v${version}`);
 }
 
-export function sqliteCacheDir({ cacheRoot = OHOS_NATIVE_CACHE_ROOT } = {}) {
+export function sqliteCacheDir({
+  cacheRoot = OHOS_NATIVE_CACHE_ROOT,
+}: { cacheRoot?: string } = {}): string {
   return join(cacheRoot, "sqlite-amalgamation-3530400");
 }
 
-function hasNodeApiHeader(dir) {
+function hasNodeApiHeader(dir: string): boolean {
   return Boolean(dir) && existsSync(join(dir, "node_api.h"));
 }
 
-// 头文件候选顺序：本机 Node 安装（官方安装包/nvm 完整包都带） > 项目缓存。
-// Windows 的 node.exe 在安装根目录（<root>/include/node），POSIX 在 bin/ 下
-// （<prefix>/include/node），两边都要覆盖。
+// 头文件候选：本机 Node 安装优先，其次项目缓存。
 export function nodeHeadersCandidateDirs({
   execPath = process.execPath,
   platform = process.platform,
   version = process.versions.node,
   cacheRoot = OHOS_NATIVE_CACHE_ROOT,
-} = {}) {
+}: {
+  execPath?: string;
+  platform?: NodeJS.Platform;
+  version?: string;
+  cacheRoot?: string;
+} = {}): string[] {
   const path = pathForPlatform(platform);
   const nodeDir = path.dirname(execPath);
   const installed =
@@ -91,16 +87,16 @@ export function nodeHeadersCandidateDirs({
 export function sqliteSourceCandidates({
   workDir = sqliteNativeDir,
   cacheRoot = OHOS_NATIVE_CACHE_ROOT,
-} = {}) {
+}: { workDir?: string; cacheRoot?: string } = {}): string[] {
   return [workDir, sqliteCacheDir({ cacheRoot })];
 }
 
 // 归档只有几 MB，同步读一次算哈希比流式实现更直观。
-function sha256File(path) {
+function sha256File(path: string): string {
   return createHash("sha256").update(readFileSync(path)).digest("hex");
 }
 
-async function downloadToFile(url, dest) {
+async function downloadToFile(url: string, dest: string): Promise<void> {
   log(`下载 ${url}`);
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok || !response.body) {
@@ -111,7 +107,7 @@ async function downloadToFile(url, dest) {
   renameSync(tempPath, dest);
 }
 
-async function fetchExpectedSha256(shasumsUrl, fileName) {
+async function fetchExpectedSha256(shasumsUrl: string, fileName: string): Promise<string> {
   const response = await fetch(shasumsUrl, { redirect: "follow" });
   if (!response.ok) {
     throw new Error(`无法获取校验清单 HTTP ${response.status}：${shasumsUrl}`);
@@ -124,10 +120,19 @@ async function fetchExpectedSha256(shasumsUrl, fileName) {
   throw new Error(`校验清单中找不到 ${fileName}：${shasumsUrl}`);
 }
 
-function extractArchive({ archivePath, workDir, kind }) {
-  const toArg = (value) => (process.platform === "win32" ? value.replaceAll("\\", "/") : value);
+function extractArchive({
+  archivePath,
+  workDir,
+  kind,
+}: {
+  archivePath: string;
+  workDir: string;
+  kind: string;
+}): void {
+  const toArg = (value: string): string =>
+    process.platform === "win32" ? value.replaceAll("\\", "/") : value;
   // Windows 自带 bsdtar 能直接读 zip；POSIX 的 GNU tar 不能，压缩包仍是 .zip 时用 unzip。
-  const command =
+  const command: [string, string[]] =
     kind === "tar.gz" || process.platform === "win32"
       ? [
           "tar",
@@ -144,7 +149,10 @@ function extractArchive({ archivePath, workDir, kind }) {
   }
 }
 
-async function fetchNodeHeaders({ version = process.versions.node, log: logFn = log } = {}) {
+async function fetchNodeHeaders({
+  version = process.versions.node,
+  log: logFn = log,
+}: { version?: string; log?: (message: string) => void } = {}) {
   const fileName = `node-v${version}-headers.tar.gz`;
   const cacheDir = nodeHeadersCacheDir({ version });
   const archivePath = join(dirname(cacheDir), fileName);
@@ -181,7 +189,7 @@ async function fetchNodeHeaders({ version = process.versions.node, log: logFn = 
   );
 }
 
-async function fetchSqliteSources({ log: logFn = log } = {}) {
+async function fetchSqliteSources({ log: logFn = log }: { log?: (message: string) => void } = {}) {
   const cacheDir = sqliteCacheDir();
   const sqlite3c = join(cacheDir, "sqlite3.c");
   if (existsSync(sqlite3c)) return cacheDir;

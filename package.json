@@ -27,13 +27,13 @@
     "dev:server": "pnpm --filter @zcode/server dev",
     "dev:official-mcp": "node scripts/dev-official-mcp-server.mjs",
     "prepare": "husky && pnpm build:cua",
-    "postinstall": "node scripts/ohos-env-setup.mjs",
-    "ohos:setup": "node scripts/ohos-env-setup.mjs --install",
-    "ohos:check": "node scripts/ohos-env-setup.mjs --check",
-    "ohos:run": "node packages/desktop/scripts/dev-ohos.mjs",
-    "ohos:bundle": "pnpm bundle:desktop -- --os ohos --env production",
-    "ohos:sign": "node packages/desktop/scripts/sign-ohos.mjs",
-    "ohos:release": "node packages/desktop/scripts/release-ohos.mjs",
+    "postinstall": "node scripts/ohos-env-setup.ts",
+    "ohos:setup": "node scripts/ohos-env-setup.ts --install",
+    "ohos:check": "node scripts/ohos-env-setup.ts --check",
+    "ohos:run": "node packages/desktop/scripts/dev-ohos.ts",
+    "ohos:bundle": "node packages/desktop/scripts/bundle-ohos.ts --env production",
+    "ohos:sign": "node packages/desktop/scripts/sign-ohos.ts",
+    "ohos:release": "node packages/desktop/scripts/release-ohos.ts",
     "prepare:desktop-runtime": "pnpm --filter @zcode/desktop prepare:runtime-assets",
     "dep:graph": "node scripts/dependency-graph.mjs",
     "dep:refs": "node scripts/dep-refs.mjs",
@@ -65,7 +65,7 @@
     "test:native-search:e2e": "node scripts/test-native-search-tools-e2e.mjs",
     "test:sea-runtime-tools:e2e": "node scripts/test-sea-runtime-tools-e2e.mjs",
     "clean": "node scripts/clean.mjs",
-    "typecheck": "pnpm --filter @zcode/session-control typecheck && tsc -b packages/shared/tsconfig.testing.json packages/rpc packages/provider packages/provider-node packages/shared packages/design-runtime packages/services packages/client packages/server packages/zcode-server-cli packages/ui packages/web apps/dev-docs packages/e2e-report packages/desktop/tsconfig.main.json packages/desktop/tsconfig.host.json packages/desktop/tsconfig.renderer-services.json packages/desktop/tsconfig.e2e.json packages/plugin-api && tsc -p packages/desktop/tsconfig.remote-main.json --noEmit && tsc -p packages/zcode-cua --noEmit",
+    "typecheck": "pnpm --filter @zcode/session-control typecheck && tsc -b packages/shared/tsconfig.testing.json packages/rpc packages/provider packages/provider-node packages/shared packages/design-runtime packages/services packages/client packages/server packages/zcode-server-cli packages/ui packages/web apps/dev-docs packages/e2e-report packages/desktop/tsconfig.main.json packages/desktop/tsconfig.host.json packages/desktop/tsconfig.renderer-services.json packages/desktop/tsconfig.e2e.json packages/plugin-api && tsc -p packages/desktop/tsconfig.remote-main.json --noEmit && tsc -p packages/zcode-cua --noEmit && tsc -p packages/desktop/scripts/tsconfig.json --noEmit",
     "bundle:desktop": "pnpm --filter @zcode/desktop run bundle --",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
@@ -162,6 +162,6 @@
     }
   },
   "ohos": {
-    "patch": 4
+    "patch": 5
   }
 }

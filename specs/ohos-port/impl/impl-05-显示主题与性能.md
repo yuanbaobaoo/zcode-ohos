@@ -226,7 +226,7 @@ HUAWEI MateBook Pro `HAD-W32` / `2in1` / HarmonyOS 7.0.0.115 / API 26 /
 
 ```bash
 hdc fport tcp:9229 tcp:9229
-node packages/desktop/scripts/ohos-device-cdp.mjs info
+node packages/desktop/scripts/ohos-device-cdp.ts info
 ```
 
 - GPU/JIT/显示器：main 里 `app.getGPUFeatureStatus()`、`screen.getPrimaryDisplay()`、

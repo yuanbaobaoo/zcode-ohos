@@ -20,13 +20,13 @@ import {
   clangCandidateNames,
   buildCompilePlan,
   nativeSdkRootCandidates,
-} from "./build-ohos-native.mjs";
+} from "./build-ohos-native.ts";
 import {
   cltArchivePlan,
   ensureCommandLineTools,
   findCachedCommandLineTools,
   requireCommandLineTools,
-} from "./ohos-clt.mjs";
+} from "./ohos-clt.ts";
 import {
   nodeHeadersCacheDir,
   nodeHeadersCandidateDirs,
@@ -34,19 +34,16 @@ import {
   requireSqliteSources,
   sqliteCacheDir,
   sqliteSourceCandidates,
-} from "./ohos-native-deps.mjs";
-import { requireOhosRuntime } from "./fetch-ohos-runtime.mjs";
-import {
-  OHOS_BUNDLE_ENVS,
-  parseOhosBundleOptions,
-} from "./ohos-bundle-options.mjs";
+} from "./ohos-native-deps.ts";
+import { requireOhosRuntime } from "./fetch-ohos-runtime.ts";
+import { OHOS_BUNDLE_ENVS, parseOhosBundleOptions } from "./ohos-bundle-options.ts";
 import {
   OHOS_DEV_VERSION_CODE,
   OHOS_MAX_PATCH,
   ensureOhosAppJson5,
   ohosVersionCodeFromTag,
   resolveOhosReleaseIdentity,
-} from "./ohos-version.mjs";
+} from "./ohos-version.ts";
 import {
   cltToolCandidateNames,
   persistOhosDotEnvValue,
@@ -55,12 +52,12 @@ import {
   resolveCltTool,
   resolveCommandLineToolsRoot,
   spawnCltTool,
-} from "./ohos-env.mjs";
+} from "./ohos-env.ts";
 import {
   describeProvisionPlan,
   main as runSetup,
   resolveSetupDecision,
-} from "../../../scripts/ohos-env-setup.mjs";
+} from "../../../scripts/ohos-env-setup.ts";
 
 const fixtures = [];
 afterEach(() => {
@@ -591,6 +588,7 @@ it("ohos:bundle 参数：默认全关，布尔开关与 -- 分隔符都按原意
     skipBuild: false,
     skipAgent: false,
     env: null,
+    product: "release",
     help: false,
   });
   expect(parseOhosBundleOptions(["--", "--dry-run", "--skip-build", "--skip-agent"])).toEqual({
@@ -598,6 +596,7 @@ it("ohos:bundle 参数：默认全关，布尔开关与 -- 分隔符都按原意
     skipBuild: true,
     skipAgent: true,
     env: null,
+    product: "release",
     help: false,
   });
 });

@@ -1,12 +1,19 @@
-// build-profile.json5 的文本级读写：product/target 补齐、signingConfig 选择。
-// 本机文件不入库（机器相关），模板入库；脚本只做增量与纠正，不覆盖用户已填的签名材料
-// （specs/ohos-port/impl/impl-01、impl-08）。
-//
-// 为什么不用 JSON5 解析器：文件含注释与单/双引号混用，重写会丢注释与用户的排版；
-// 这里只在目标位置做文本插入/替换，保持其余内容原样。
+// build-profile.json5 的文本级读写：只增改目标条目，保留注释与用户排版（spec 01）。
 
 // 从 `openIndex` 处的 `[` 或 `{` 找到配对的收括号下标；跳过字符串与注释。
-function findMatchingBracket(text, openIndex) {
+interface Range {
+  start: number;
+  end: number;
+}
+
+interface ProductSpec {
+  name: string;
+  targetName: string;
+  productBlock: string;
+  targetBlock: string;
+}
+
+function findMatchingBracket(text: string, openIndex: number): number {
   const open = text[openIndex];
   if (open !== "[" && open !== "{") {
     throw new Error(`findMatchingBracket: 期望 [ 或 {，实际 ${JSON.stringify(open)}`);
@@ -40,7 +47,7 @@ function findMatchingBracket(text, openIndex) {
   return -1;
 }
 
-function skipString(text, quoteIndex) {
+function skipString(text: string, quoteIndex: number): number {
   const quote = text[quoteIndex];
   for (let index = quoteIndex + 1; index < text.length; index += 1) {
     if (text[index] === "\\") {
@@ -53,9 +60,9 @@ function skipString(text, quoteIndex) {
 }
 
 // 把注释与字符串内容替换成空格（保持长度），用于只在代码上做结构定位。
-function maskNonCode(text) {
+function maskNonCode(text: string): string {
   const chars = text.split("");
-  const blank = (from, to) => {
+  const blank = (from: number, to: number): void => {
     for (let index = from; index < to; index += 1) {
       if (chars[index] !== "\n") chars[index] = " ";
     }
@@ -87,7 +94,7 @@ function maskNonCode(text) {
 }
 
 // 在 `from` 之后找到代码里 `<key>:` 后的 `[` 下标（注释/字符串里的同名文本不算）。
-function findArrayForKey(text, key, from = 0) {
+function findArrayForKey(text: string, key: string, from = 0): number {
   const masked = maskNonCode(text);
   const pattern = new RegExp(`(^|[^\\w])${key}\\s*:\\s*\\[`, "u");
   const match = pattern.exec(masked.slice(from));
@@ -96,7 +103,7 @@ function findArrayForKey(text, key, from = 0) {
 }
 
 // 把 `entry` 追加到数组末尾（保留原有缩进与尾逗号风格）。
-function appendArrayEntry(text, arrayOpenIndex, entry) {
+function appendArrayEntry(text: string, arrayOpenIndex: number, entry: string): string {
   const close = findMatchingBracket(text, arrayOpenIndex);
   if (close === -1) throw new Error("appendArrayEntry: 数组未闭合");
   const before = text.slice(0, close);
@@ -116,10 +123,10 @@ function appendArrayEntry(text, arrayOpenIndex, entry) {
 }
 
 // 拆出数组里顶层 `{...}` 对象的区间。
-function listArrayObjects(text, arrayOpenIndex) {
+function listArrayObjects(text: string, arrayOpenIndex: number): Range[] {
   const close = findMatchingBracket(text, arrayOpenIndex);
   if (close === -1) return [];
-  const objects = [];
+  const objects: Array<{ start: number; end: number }> = [];
   for (let index = arrayOpenIndex + 1; index < close; index += 1) {
     const char = text[index];
     const next = text[index + 1];
@@ -142,28 +149,28 @@ function listArrayObjects(text, arrayOpenIndex) {
   return objects;
 }
 
-export function readStringField(block, key) {
+export function readStringField(block: string, key: string): string | undefined {
   const pattern = new RegExp(`(^|[^\\w])${key}\\s*:\\s*(['"])((?:\\\\.|(?!\\2).)*)\\2`, "u");
   const match = pattern.exec(block);
   return match ? match[3] : undefined;
 }
 
-function readName(block) {
+function readName(block: string): string | undefined {
   return readStringField(block, "name");
 }
 
-function blockOf(text, range) {
+function blockOf(text: string, range: Range): string {
   return text.slice(range.start, range.end + 1);
 }
 
-function productsArray(text) {
+function productsArray(text: string): number {
   const productsOpen = findArrayForKey(text, "products");
   if (productsOpen === -1) throw new Error("build-profile.json5: 未找到 app.products");
   return productsOpen;
 }
 
 // entry 模块（`srcPath: './entry'`，兼容旧模块名 electron）在 modules 数组里的对象区间。
-function entryModuleRange(text) {
+function entryModuleRange(text: string): Range {
   const modulesOpen = findArrayForKey(text, "modules");
   if (modulesOpen === -1) throw new Error("build-profile.json5: 未找到 modules");
   const entry = listArrayObjects(text, modulesOpen).find((range) => {
@@ -174,7 +181,7 @@ function entryModuleRange(text) {
   return entry;
 }
 
-function moduleTargetsOpen(text) {
+function moduleTargetsOpen(text: string): number {
   const entry = entryModuleRange(text);
   const block = blockOf(text, entry);
   const relative = findArrayForKey(block, "targets");
@@ -182,46 +189,40 @@ function moduleTargetsOpen(text) {
   return entry.start + relative;
 }
 
-function findProductBlock(text, productName) {
+function findProductBlock(text: string, productName: string): string | undefined {
   const blocks = listArrayObjects(text, productsArray(text));
   const range = blocks.find((item) => readName(blockOf(text, item)) === productName);
   return range ? blockOf(text, range) : undefined;
 }
 
-function findTargetBlock(text, targetName) {
-  const blocks = listArrayObjects(text, moduleTargetsOpen(text));
-  const range = blocks.find((item) => readName(blockOf(text, item)) === targetName);
-  return range ? blockOf(text, range) : undefined;
-}
-
 // product 在 build-profile 里声明的 bundleName；缺省返回 undefined（回落到 AppScope）。
-export function readProductBundleName(text, productName) {
+export function readProductBundleName(text: string, productName: string): string | undefined {
   const block = findProductBlock(text, productName);
   return block ? readStringField(block, "bundleName") : undefined;
 }
 
-export function findSigningConfigBlock(text, name) {
+export function findSigningConfigBlock(text: string, name: string): string | undefined {
   const open = findArrayForKey(text, "signingConfigs");
   if (open === -1) return undefined;
   const range = listArrayObjects(text, open).find((item) => readName(blockOf(text, item)) === name);
   return range ? blockOf(text, range) : undefined;
 }
 
-export function readProductSigningConfig(text, productName) {
+export function readProductSigningConfig(text: string, productName: string): string | undefined {
   const block = findProductBlock(text, productName);
   return block ? readStringField(block, "signingConfig") : undefined;
 }
 
 // `app.signingConfigs[].name` 清单；文件缺 signingConfigs 时为空数组。
-export function listSigningConfigNames(text) {
+export function listSigningConfigNames(text: string): string[] {
   const open = findArrayForKey(text, "signingConfigs");
   if (open === -1) return [];
   return listArrayObjects(text, open)
     .map((range) => readName(blockOf(text, range)))
-    .filter(Boolean);
+    .filter((name): name is string => Boolean(name));
 }
 
-function insertIntoArray(arrayText, product) {
+function insertIntoArray(arrayText: string, product: string): string {
   const inner = arrayText.slice(1, -1);
   if (!inner.includes("\n")) {
     const trimmed = inner.trim();
@@ -236,7 +237,13 @@ function insertIntoArray(arrayText, product) {
   return `[${body}${needsComma ? "," : ""}\n${entryIndent}'${product}',\n${closingIndent}]`;
 }
 
-function ensureApplyProduct(text, targetRange, product, changed, label) {
+function ensureApplyProduct(
+  text: string,
+  targetRange: Range,
+  product: string,
+  changed: string[],
+  label: string | undefined,
+): string {
   const block = blockOf(text, targetRange);
   const relative = findArrayForKey(block, "applyToProducts");
   if (relative === -1) throw new Error(`build-profile.json5: target ${label} 缺少 applyToProducts`);
@@ -255,7 +262,13 @@ function ensureApplyProduct(text, targetRange, product, changed, label) {
   );
 }
 
-function removeProductFromTarget(text, targetRange, product, changed, label) {
+function removeProductFromTarget(
+  text: string,
+  targetRange: Range,
+  product: string,
+  changed: string[],
+  label: string | undefined,
+): string {
   const block = blockOf(text, targetRange);
   const relative = findArrayForKey(block, "applyToProducts");
   if (relative === -1) return text;
@@ -271,7 +284,7 @@ function removeProductFromTarget(text, targetRange, product, changed, label) {
   return text.slice(0, absolute) + rest.slice(0, open) + cleaned + rest.slice(close + 1);
 }
 
-export function buildReleaseProductBlock({ bundleName } = {}) {
+export function buildReleaseProductBlock({ bundleName }: { bundleName?: string } = {}) {
   const bundleLine = bundleName ? `\n  bundleName: '${bundleName}',` : "";
   return `{
   name: 'release',
@@ -287,7 +300,7 @@ export function buildReleaseProductBlock({ bundleName } = {}) {
 }`;
 }
 
-export function buildDevProductBlock({ bundleName }) {
+export function buildDevProductBlock({ bundleName }: { bundleName: string }) {
   return `{
   name: 'dev',
   bundleName: '${bundleName}',
@@ -303,7 +316,7 @@ export function buildDevProductBlock({ bundleName }) {
 }`;
 }
 
-export function buildTargetBlock(name) {
+export function buildTargetBlock(name: string): string {
   return `{
   name: '${name}',
   applyToProducts: [
@@ -312,21 +325,16 @@ export function buildTargetBlock(name) {
 }`;
 }
 
-function escapeRegExp(value) {
+function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/**
- * 补齐 product 与对应的 entry target（幂等）：缺 product 就追加，缺 target 就追加，
- * target 的 applyToProducts 补上 product，并把同一 product 从其它 target 的
- * applyToProducts 移除（一个 product 只能命中一个 target）。
- *
- * @param {string} text 本机 build-profile.json5 原文
- * @param {{products: Array<{name: string, targetName: string, productBlock: string, targetBlock: string}>}} options
- * @returns {{text: string, changed: string[]}}
- */
-export function ensureProductEntries(text, { products }) {
-  const changed = [];
+// 幂等补齐 product/target，并保证一个 product 只命中一个 target（spec 01）。
+export function ensureProductEntries(
+  text: string,
+  { products }: { products: ProductSpec[] },
+): { text: string; changed: string[] } {
+  const changed: string[] = [];
   let next = text;
 
   for (const spec of products) {
@@ -360,7 +368,7 @@ export function ensureProductEntries(text, { products }) {
     next = ensureApplyProduct(next, current, spec.name, changed, spec.targetName);
   }
 
-  // 模块名统一：旧 checkout 的模块名可能是 electron。
+  // 模块名统一：兼容旧模块名 electron。
   const entry = entryModuleRange(next);
   const block = blockOf(next, entry);
   const renamed = block.replace(/(\bname\s*:\s*)(['"])(?:electron|entry)\2/u, "$1'zcode'");
@@ -372,13 +380,12 @@ export function ensureProductEntries(text, { products }) {
   return { text: next, changed };
 }
 
-/**
- * 把 product 的 signingConfig 指向指定组；`null` 表示移除该字段。
- * 只改选中 product 的字段，signingConfigs 里的材料保持原样（用户维护）。
- *
- * @returns {{text: string, changed: boolean}}
- */
-export function setProductSigningConfig(text, productName, signingName) {
+// 只改选中 product 的 signingConfig，不碰 signingConfigs 材料（spec 01）。
+export function setProductSigningConfig(
+  text: string,
+  productName: string,
+  signingName: string | null,
+): { text: string; changed: boolean } {
   const block = findProductBlock(text, productName);
   if (!block) throw new Error(`build-profile.json5: 未找到 product ${productName}`);
   const current = readStringField(block, "signingConfig");
