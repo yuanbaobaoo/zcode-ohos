@@ -3,7 +3,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd)
 
-# clang 探测与主构建同策略（ohos-env.mjs 候选链）：harmonybrew（设备端构建的唯一来源）
+# clang 探测与主构建同策略（ohos-env.ts 候选链）：harmonybrew（设备端构建的唯一来源）
 # > DEVECO_CLI_CLT_PATH（devecocli 标准变量）；不做 ~/command-line-tools 等机器路径猜测。
 if [ -z "$SDK_CLANG" ]; then
   for candidate in \
