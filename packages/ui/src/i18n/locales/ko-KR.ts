@@ -785,6 +785,7 @@ const koKR: Record<string, string> = {
   "common.gotIt": "확인",
   "chat.plan.removeMarker": "다음 제출에서 계획 제거",
   "common.confirm": "확인",
+  "about.versionLabel": "버전",
   "common.more": "더 보기",
   "common.refresh": "새로고침",
   "common.open": "열기",

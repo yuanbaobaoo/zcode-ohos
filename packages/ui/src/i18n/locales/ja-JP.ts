@@ -817,6 +817,7 @@ const jaJP: Record<string, string> = {
   "common.gotIt": "了解",
   "chat.plan.removeMarker": "次回の送信からプランを外す",
   "common.confirm": "確認",
+  "about.versionLabel": "バージョン",
   "common.more": "その他",
   "common.refresh": "更新",
   "common.open": "開く",

@@ -18,6 +18,7 @@ import {
   type AppSettings,
   type DesktopCommandId,
   type Locale,
+  isOhosRuntime,
 } from "@zcode/shared";
 import type { MessageBoxOptions } from "electron";
 import { app, BrowserWindow, dialog, session, shell } from "electron";
@@ -460,11 +461,12 @@ function showZCodeEndpointPromptWindow(options: {
       width: ZCODE_ENDPOINT_PROMPT_WIDTH,
       height: ZCODE_ENDPOINT_PROMPT_HEIGHT,
       parent: options.parentWindow,
-      modal: Boolean(options.parentWindow),
+      modal: Boolean(options.parentWindow) && !isOhosRuntime(), // OHOS 模态会触发应用启动动画，保留 parent 但不用系统 modal。
       resizable: false,
       minimizable: false,
       maximizable: false,
       title: "ZCode Endpoint",
+      show: false,
       webPreferences: {
         contextIsolation: true,
         nodeIntegration: false,
@@ -483,6 +485,7 @@ function showZCodeEndpointPromptWindow(options: {
       }
     };
 
+    promptWindow.once("ready-to-show", () => promptWindow.show());
     promptWindow.on("closed", () => finish(undefined));
     promptWindow.on("page-title-updated", (event, title) => {
       if (title === "zcode-endpoint-cancel") {

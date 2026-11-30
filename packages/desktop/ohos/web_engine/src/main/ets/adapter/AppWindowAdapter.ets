@@ -138,6 +138,9 @@ export class AppWindowAdapter extends BaseAdapter {
       // without terminating the Electron process (as in Electron 132/138).
       processMode: contextConstant.ProcessMode.ATTACH_TO_STATUS_BAR_ITEM,
       startupVisibility: contextConstant.StartupVisibility.STARTUP_SHOW,
+      // The system open animation and its start window would flash over an in-app dialog.
+      withAnimation: false,
+      hideStartWindow: true,
       windowLeft: param.bounds.left,
       windowTop: param.bounds.top - xComTop,
       windowWidth: param.bounds.width,
@@ -154,7 +157,8 @@ export class AppWindowAdapter extends BaseAdapter {
       maxWindowHeight: uiContext ?
         uiContext.px2vp(param.window_limit.max_height === 0 ? 0 :
           param.window_limit.max_height + xComTop) : 0,
-      startWindowBackgroundColor: this.backgroundColor(param.use_dark_mode),
+      // Transparent start window: the opaque default flashes black before the dialog content paints.
+      startWindowBackgroundColor: '#00000000',
     }
     if (param.display_id !== 0) {
       options.displayId = param.display_id;

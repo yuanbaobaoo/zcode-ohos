@@ -6,6 +6,7 @@ import {
   DEFAULT_LOCALE,
   isOhosRuntime,
   OHOS_GITHUB_REPO_URL,
+  SHOW_ABOUT_EVENT,
   toZhOrEnLocale,
   type Locale,
   ZCODE_BUILD_TIME,
@@ -236,6 +237,18 @@ export async function showAboutDialog(
   locale: Locale = DEFAULT_LOCALE,
 ): Promise<MessageBoxReturnValue> {
   const { app, BrowserWindow, shell } = await import("electron");
+  if (isOhosRuntime()) {
+    const target =
+      parentWindow && !parentWindow.isDestroyed() ? parentWindow : BrowserWindow.getFocusedWindow();
+    if (target) {
+      void target.webContents
+        .executeJavaScript(`window.dispatchEvent(new Event(${JSON.stringify(SHOW_ABOUT_EVENT)}))`)
+        .catch((error: unknown) => {
+          logger.warn("[about] failed to request renderer About dialog:", error);
+        });
+    }
+    return { response: 0, checkboxChecked: false };
+  }
   const buildMetadata = readBuildMetadata();
   // OHOS 上 app.getVersion() 是移植层占位符（0.0.0-no-git-tag-found），
   // 不能当真实版本展示；改用与 HAP versionName 同源的 ohosReleaseVersion。

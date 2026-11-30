@@ -806,6 +806,7 @@ const ruRU: Record<string, string> = {
   "common.gotIt": "Понятно",
   "chat.plan.removeMarker": "Убрать план из следующей отправки",
   "common.confirm": "Подтвердить",
+  "about.versionLabel": "Версия",
   "common.more": "Ещё",
   "common.refresh": "Обновить",
   "common.open": "Открыть",

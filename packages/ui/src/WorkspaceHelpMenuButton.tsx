@@ -1,7 +1,8 @@
 import { PreinstalledToolsDialog } from "@/preinstalled-tools/index.js";
 import { useState } from "react";
-import { DesktopCommandIds } from "@zcode/shared";
+import { DesktopCommandIds, SHOW_ABOUT_EVENT } from "@zcode/shared";
 import {
+  TID_WORKSPACE_HELP_MENU_ABOUT,
   TID_WORKSPACE_HELP_MENU_RESOURCE_MANAGER,
   TID_WORKSPACE_HELP_MENU_TRIGGER,
 } from "@zcode/shared/test-ids";
@@ -62,6 +63,11 @@ export function WorkspaceHelpMenuButton({
   };
 
   const handleShowAbout = () => {
+    // OHOS 上 About 是主 renderer 的 Dialog；走原生窗口会带系统启动页/动画。
+    if (platform.isOhos === true) {
+      window.dispatchEvent(new Event(SHOW_ABOUT_EVENT));
+      return;
+    }
     void platform.executeDesktopCommand(DesktopCommandIds.ShowAbout);
   };
 
@@ -180,7 +186,10 @@ export function WorkspaceHelpMenuButton({
                   )}
                 </DropdownMenuItem>
               ) : null}
-              <DropdownMenuItem onSelect={handleShowAbout}>
+              <DropdownMenuItem
+                data-testid={TID_WORKSPACE_HELP_MENU_ABOUT}
+                onSelect={handleShowAbout}
+              >
                 <InfoIcon className="size-4" />
                 {intl.formatMessage({ id: "titleBar.menu.help.about" })}
               </DropdownMenuItem>

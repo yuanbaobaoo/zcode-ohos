@@ -759,6 +759,8 @@ export function unwrapRemoteWorkspaceBindResult(
   throw error;
 }
 
+export const SHOW_ABOUT_EVENT = "zcode:show-about";
+
 export const DesktopCommandIds = {
   NewTask: "newTask",
   OpenWorkspace: "openWorkspace",

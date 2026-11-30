@@ -113,6 +113,14 @@ GPU 进程 PID 稳定、日志里没有 `Restarting GPU process`；没有 `libGL
 | 5   | profile 缺失或损坏       | 不注入，行为和现状一致（不崩、不降级真机）                    | —                                                                                                                                                                                                                                                              |
 | 6   | 单测                     | parse 判废矩阵、emulator 判据、flat/haps 候选推导、三态决策表 | 4/4 通过；第 4 条的 UI 侧要登录态，自动化没覆盖，留人工验收                                                                                                                                                                                                    |
 
+## 多窗口启动页
+
+`BrowserWindow` 副窗口由 `AppWindowAdapter.createWindow()` 启动独立的 UIAbility（`kAbilityMap` 决定 Ability，默认 `EntryAbility`）。HarmonyOS 每个 UIAbility 都带 `startWindowIcon` / `startWindowBackground`，在 Ability 首帧前显示系统启动页；HAP 的所有 Ability 使用透明启动图标与透明背景，不在窗口创建时显示品牌启动页。About 不走副窗口：OHOS 帮助菜单用主 renderer 的 `AboutDialog`。
+
+副窗口的 `StartOptions` 设置 `withAnimation: false`、`hideStartWindow: true` 与透明 `startWindowBackgroundColor`：关闭系统窗口动画、隐藏 Ability 启动页，并避免启动阶段残留不透明背景。资源管理器依赖透明启动窗，直接显示以缩短打开延迟；Endpoint 输入框使用 `show: false`，在 `ready-to-show` 后再展示。`LaunchHelper` 在状态栏挂载失败后的重试选项里保留这些字段。
+
+验收：打开资源管理器、更新提示等副窗口时对话框直接出现，不出现整屏黑底或 `startIcon` 闪帧；主窗口冷启动也不显示品牌启动页。
+
 ## 系统栏主题跟随
 
 鸿蒙 PC 的系统栏（顶部状态栏 + 底部 Dock/任务栏）颜色由桌面进程（sceneboard）渲染，

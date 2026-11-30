@@ -168,6 +168,7 @@ export {
   BROWSER_LOCAL_PREVIEW_SCHEME,
   browserPreviewSourceUrl,
   DesktopCommandIds,
+  SHOW_ABOUT_EVENT,
   buildLocalMediaPreviewUrl,
   createOpenInEditorRemoteTarget,
   unwrapRemoteWorkspaceBindResult,

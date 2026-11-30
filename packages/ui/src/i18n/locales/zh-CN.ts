@@ -953,6 +953,7 @@ const zhCN: Record<string, string> = {
   "common.gotIt": "知道了",
   "chat.plan.removeMarker": "取消下一次提交的计划模式",
   "common.confirm": "确认",
+  "about.versionLabel": "版本",
   "common.more": "更多",
   "common.refresh": "刷新",
   "common.open": "打开",

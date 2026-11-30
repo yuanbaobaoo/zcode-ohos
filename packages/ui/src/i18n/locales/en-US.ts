@@ -1040,6 +1040,7 @@ const enUS: Record<string, string> = {
   "common.gotIt": "Got it",
   "chat.plan.removeMarker": "Remove Plan from the next submission",
   "common.confirm": "Confirm",
+  "about.versionLabel": "Version",
   "common.more": "More",
   "common.refresh": "Refresh",
   "common.open": "Open",

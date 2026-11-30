@@ -140,10 +140,8 @@ electron-updater 的 Linux 系统包路径（AppImage 之外的 deb / 原生通�
 | 问题上报         | `openExternal` 用系统浏览器打开 GitHub issues（常量 `OHOS_GITHUB_ISSUES_URL`） |
 | 前往下载（更新） | 同一条链路，`shell.openExternal` 打开 release 页（见 §2「真机实证」第 5 条）   |
 
-About 弹窗（`about.ts` / `aboutWindow.ts`）三条规则：
+OHOS 的帮助菜单「关于 ZCode」打开主 renderer 的 `AboutDialog`，不创建 `BrowserWindow`，因此没有 Ability 启动页和系统窗口动画。版本显示构建注入的 `ZCODE_VERSION`，仓库链接用 `OHOS_GITHUB_REPO_URL`，不显示版权行。
 
-1. **版本与 HAP 的 versionName 同源**：`resolveOhosAboutVersion(buildMeta)` 优先取 `ohosReleaseVersion`（tag 构建去掉 `v` 前缀），开发态（null）回退 `0.0.0-dev`。
-2. **不显示版权行**：版权声明指向上游主体，zcode-ohos 不展示。
-3. **仓库行**：meta 区展示 `Github：<仓库地址>`（`OHOS_GITHUB_REPO_URL`，中英文都显示）。前缀和地址各占一行，地址用 `white-space: nowrap` 强制单行；卡片宽度 `ABOUT_DIALOG_WIDTH`（320px）按地址在 13px 下的实测字宽（SF Pro 约 273px、HarmonyOS Sans 约 260px）加上内容区余量反推，`BrowserWindow` 直接用同一常量。验收：`help-menu-about.test.ts` 读真实窗口里 `.github-link` 的 `getClientRects().length`，必须为 1。
+非 OHOS 平台仍走 `about.ts` / `aboutWindow.ts` 的原生窗口：版本取 `resolveOhosAboutVersion(buildMeta)`，卡片宽度 `ABOUT_DIALOG_WIDTH`（320px），仓库地址用 `white-space: nowrap` 强制单行；验收由 `help-menu-about.test.ts` 读取真实窗口的 `.github-link` 行盒数。
 
-图标另有一条：HAP 打包时会把 `build/icon.png` staged 到 resources 根，而 OHOS 上 `app.isPackaged` 恒 false，所以 About 与窗口图标改用 `isOhosRuntime()` 选择 packaged 路径。
+窗口图标另有一条：HAP 打包时会把 `build/icon.png` staged 到 resources 根，而 OHOS 上 `app.isPackaged` 恒 false，所以窗口图标改用 `isOhosRuntime()` 选择 packaged 路径。
