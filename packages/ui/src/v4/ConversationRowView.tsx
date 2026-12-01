@@ -1258,14 +1258,12 @@ const SingleUserInputRowView = memo(function SingleUserInputRowView({
           {status}
         </div>
       ) : null}
-      {/* Bugfix：手机远控没有 hover，v4 迁移时漏掉了旧 UserMessage 的常显分支，
-          导致复制和编辑入口不可发现；远控直接显示，桌面端继续通过 hover/focus 降噪。 */}
+      {/* 行动栏与其它平台一致：默认隐藏，悬停消息行或焦点进入时显示。Tailwind 的 group-hover
+          只在 (hover: hover) 下生成，鸿蒙 2-in-1 主指针报 hover:none；改用 styles.css 的 :hover。 */}
       <MessageActions
         className={cn(
           "mt-1",
-          context.compactForRemoteControl
-            ? "opacity-100"
-            : "opacity-0 transition-opacity group-hover/user-row:opacity-100 focus-within:opacity-100",
+          context.compactForRemoteControl ? "opacity-100" : "conversation-user-actions",
         )}
       >
         <CopyRowAction
@@ -1687,9 +1685,7 @@ const AssistantTextRowView = memo(function AssistantTextRowView({
           onFeedbackChange={onFeedbackChange}
           className={cn(
             "mt-1",
-            context.compactForRemoteControl
-              ? "opacity-100"
-              : "opacity-0 transition-opacity group-hover/assistant-row:opacity-100 focus-within:opacity-100",
+            context.compactForRemoteControl ? "opacity-100" : "conversation-assistant-actions",
           )}
         />
       ) : null}

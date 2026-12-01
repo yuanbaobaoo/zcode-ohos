@@ -2592,3 +2592,27 @@ body {
   + :is(.summary-hover-text, :has(.summary-hover-text)):not([data-consecutive-summary-group]) {
   padding-top: 0;
 }
+
+/*
+ * Tailwind 的 group-hover 只在 (hover: hover) 下生成；鸿蒙 2-in-1 的主指针报 hover:none，
+ * 但鼠标/触控板仍会产生 :hover。这里直接用 :hover 保持与其它平台一致的“悬停显示”，不默认常显。
+ */
+.conversation-user-actions {
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.group\/user-row:hover .conversation-user-actions,
+.conversation-user-actions:focus-within {
+  opacity: 1;
+}
+
+.conversation-assistant-actions {
+  opacity: 0;
+  transition: opacity 150ms;
+}
+.group\/assistant-row:hover .conversation-assistant-actions,
+.group\/assistant-turn:hover .conversation-assistant-actions,
+.conversation-assistant-actions:focus-within,
+.conversation-assistant-actions:has([data-bot-group-delivery]) {
+  opacity: 1;
+}
